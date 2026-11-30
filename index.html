@@ -174,6 +174,12 @@ dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
 .viewer-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .viewer-tabs .chip { --c: var(--accent); white-space: nowrap; }
 .viewer > .empty { flex: 1; }
+.viewer-search { flex: none; display: flex; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.viewer-hits { flex: 1; overflow: auto; padding: 12px; }
+.viewer-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.viewer-page { margin: 16px 0 0; }
+.viewer-page div { margin-top: 6px; background: #fff; }
+.viewer-page canvas { display: block; width: 100%; }
 
 /* статистика */
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
@@ -361,6 +367,8 @@ const API = 'https://script.google.com/macros/s/AKfycbw2fj5R4qPbx6eQ1jQoq0rtN3sb
 const RELAY = 'https://functions.yandexcloud.net/d4efiaskue74v17sambf', RELAY_KEY = 'hub-relay';
 let useRelay = (() => { try { return !!RELAY && localStorage.getItem(RELAY_KEY) === '1'; } catch { return false; } })();
 const apiUrl = () => useRelay ? RELAY : API;
+// Ключ Google Drive API для поиска по правилам (README → «Поиск по правилам»). Пусто — строки поиска нет.
+const DRIVE_KEY = '';
 
 // Названия столбцов из Google-таблицы. Переименуете столбцы — поменяйте только здесь.
 const COL = { name: 'Название', min: 'Мин игроков', max: 'Макс игроков', time: 'Время', link: 'Ссылка', rules: 'Правила', cover: 'Обложка', place: 'Где искать', desc: 'Описание', kind: 'Тип', sleeves: 'Протекторы', first: 'Приоритет', cards: 'Карты', weight: 'Сложность', types: ['Coop', 'Noncoop', 'Traitor'] };  // «Протекторы» — 1, если карты в протекторах  // «Приоритет» — 1, если игру упаковать в протекторы в первую очередь  // «Карты» — сколько и какого размера («110 шт. 56×87»)  // «Сложность» — средний «вес» правил с BoardGameGeek, 1–5  // «Тип» — вид игры через запятую («Вечеринка, Скрытые роли и блеф»); Coop/Noncoop/Traitor на сайте — «Режим»
@@ -931,6 +939,7 @@ function showRules(name, list, i = 0) {
       <button class="btn icon ghost" id="viewer-close" aria-label="Закрыть">✕</button></div>
     ${list.length > 1 ? `<div class="viewer-tabs" role="tablist" aria-label="Буклеты правил">${list.map((x, k) =>
       `<button class="chip" role="tab" aria-selected="${k === i}" aria-pressed="${k === i}" data-booklet="${k}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+    ${DRIVE_KEY && list.some(x => driveId(x.url)) ? `<form class="viewer-search" role="search"><input type="search" placeholder="Найти слово в правилах" aria-label="Найти слово в правилах${list.length > 1 ? ' — во всех буклетах' : ''}"><button class="btn sm">Найти</button></form>` : ''}
     ${id ? `<iframe src="https://drive.google.com/file/d/${id}/preview" title="${esc(r.label)}: ${esc(name)}"></iframe>`
       : '<div class="empty">Этот буклет не с Google Диска — откройте его кнопкой «В новой вкладке».</div>'}`;
   $('#viewer-close').onclick = () => v.close();
@@ -939,9 +948,118 @@ function showRules(name, list, i = 0) {
     const b = e.target.closest('[data-booklet]');
     if (b) showRules(name, list, +b.dataset.booklet);
   };
-  v.onclose = () => { v.innerHTML = ''; };  // выгрузить PDF, а не держать его в фоне
+  v.onsubmit = e => {
+    e.preventDefault();
+    const q = e.target.querySelector('input').value.trim();
+    if (q) searchRules(list, q, i);
+  };
+  v.onclose = () => {  // выгрузить PDF, а не держать его в фоне
+    v.innerHTML = '';
+    rulesRun++;
+    pdfs.forEach(p => p.task.destroy());
+    pdfs.clear();
+  };
   if (!v.open) v.showModal();
 }
+
+/* ---------- Поиск по правилам ---------- */
+
+// Просмотрщик Диска — чужая страница, искать в нём нельзя: PDF загружаются через Drive API, текст и страницы достаёт pdf.js.
+const WRAP = '(?:\\u00AD\\n?|[-\\u2010\\u2011]\\n)';  // перенос слова на другую строку: «дей-⏎ствует»
+// Ищем с начала слова: «ход» — это «хода» и «ходить», но не «находится»; «е» и «ё» — одно и то же
+function wordRe(q) {
+  const letter = c => /[её]/i.test(c) ? '[её]' : c === '-' ? '[-\\u2010\\u2011]\\n?' : c.replace(/[\\^$.*+?()[\]{}|]/, '\\$&');
+  const words = q.trim().split(/\s+/).map(w => [...w].map(letter).join(`${WRAP}?`));
+  return new RegExp(`(?<![\\p{L}\\p{N}]|\\p{L}${WRAP})${words.join('\\s+')}`, 'giu');
+}
+const pdfText = item => item.str + (item.hasEOL ? '\n' : '');
+
+const pdfs = new Map();  // id файла → загрузка и страницы с текстом, пока окно правил открыто
+let rulesRun = 0;        // номер поиска: ответ устаревшего не показываем
+function pdfPages(pdfjs, id) {
+  if (!pdfs.has(id)) {
+    // disableRange — файл одним запросом: для поиска он всё равно нужен целиком
+    const task = pdfjs.getDocument({ url: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${DRIVE_KEY}`, disableRange: true });
+    const p = { task, pages: task.promise.then(async doc => {
+      const pages = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n), { items } = await page.getTextContent();
+        pages.push({ n, page, items, text: items.map(pdfText).join('') });
+      }
+      return pages;
+    }) };
+    pdfs.set(id, p);
+    p.pages.catch(() => { if (pdfs.get(id) === p) pdfs.delete(id); });  // следующий поиск попробует ещё раз
+  }
+  return pdfs.get(id).pages;
+}
+
+async function searchRules(list, q, booklet) {
+  const run = ++rulesRun, box = document.createElement('div');
+  box.className = 'viewer-hits';
+  box.tabIndex = 0;  // прокрутка с клавиатуры и пульта
+  box.innerHTML = '<div class="empty" role="status">Загружаю правила и ищу…</div>';
+  $('#viewer').lastElementChild.replaceWith(box);  // вместо просмотрщика или прошлых результатов
+  let pdfjs, re;
+  try {
+    re = wordRe(q);
+    pdfjs = await import('./pdfjs/pdf.min.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = './pdfjs/pdf.worker.min.mjs';
+  } catch {
+    box.innerHTML = '<div class="empty" role="status">Поиск не загрузился: проверьте интернет или обновите браузер.</div>';
+    return;
+  }
+  if (run !== rulesRun) return;
+  const found = await Promise.all(list.map(r => driveId(r.url) ? pdfPages(pdfjs, driveId(r.url)).catch(() => null) : 'link'));
+  if (run !== rulesRun) return;
+  const hits = [], notes = [];
+  found.forEach((pages, k) => {
+    const label = list[k].label;
+    if (pages === 'link') notes.push(`«${label}» не с Google Диска — поиск в нём не работает.`);
+    else if (!pages) notes.push(`«${label}» не загрузился: проверьте интернет и что файл открыт всем, у кого есть ссылка.`);
+    else if (!pages.some(p => p.text.trim())) notes.push(`«${label}» — скан без текста, поиск в нём не работает.`);
+    else hits.push(...pages.filter(p => p.text.search(re) >= 0).map(p => ({ ...p, label })));
+  });
+  box.innerHTML = `<div class="viewer-info"><b role="status">${hits.length ? `«${esc(q)}» — ${hits.length} ${plural(hits.length, 'страница', 'страницы', 'страниц')}` : `«${esc(q)}» не найдено`}</b>
+      <button class="btn sm" data-booklet="${booklet}">${ICON.book} Весь буклет</button></div>
+    ${notes.map(t => `<div class="muted hint">${esc(t)}</div>`).join('')}
+    ${hits.map((h, k) => {
+      const { width, height } = h.page.getViewport({ scale: 1 });
+      return `<figure class="viewer-page"><figcaption class="muted">${list.length > 1 ? `${esc(h.label)} · ` : ''}стр. ${h.n}</figcaption><div data-hit="${k}" style="aspect-ratio: ${width} / ${height}"></div></figure>`;
+    }).join('')}`;
+  // рисуем только страницы рядом с экраном: десятки сразу не поместятся в память телефона
+  const near = new IntersectionObserver(es => es.forEach(e => e.isIntersecting
+    ? drawHit(pdfjs, e.target, hits[e.target.dataset.hit], re).catch(() => {})  // окно закрыли, пока страница рисовалась
+    : e.target.replaceChildren()), { root: box, rootMargin: '600px 0px' });
+  box.querySelectorAll('[data-hit]').forEach(el => near.observe(el));
+}
+
+async function drawHit(pdfjs, el, { page, items, text }, re) {
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const width = Math.max(el.clientWidth * devicePixelRatio, 1500);  // с запасом: на телефоне страницу увеличивают пальцами
+  const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  el.replaceChildren(canvas);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const spans = [...text.matchAll(re)].map(m => [m.index, m.index + m[0].length]);
+  ctx.fillStyle = 'rgba(255, 200, 0, .45)';
+  ctx.font = '100px sans-serif';  // ширину отдельных букв PDF не сообщает — прикидываем по обычному шрифту
+  let at = 0;
+  for (const item of items) {
+    const x = n => ctx.measureText(item.str.slice(0, n)).width / ctx.measureText(item.str).width * item.width / Math.hypot(item.transform[0], item.transform[1]);
+    for (const [a, b] of spans) {
+      const from = Math.max(a - at, 0), to = Math.min(b - at, item.str.length);
+      if (from >= to) continue;
+      ctx.setTransform(...pdfjs.Util.transform(viewport.transform, item.transform));  // единица — высота шрифта, поворот текста учтён
+      ctx.fillRect(x(from) - .25, -.25, x(to) - x(from) + .5, 1.2);  // запас по краям: ширина букв приблизительная
+    }
+    at += pdfText(item).length;
+  }
+}
+
+/* ---------- Конец поиска по правилам ---------- */
+
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-rules]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;  // Ctrl+клик — как обычная ссылка
