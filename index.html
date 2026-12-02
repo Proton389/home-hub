@@ -368,7 +368,7 @@ const RELAY = 'https://functions.yandexcloud.net/d4efiaskue74v17sambf', RELAY_KE
 let useRelay = (() => { try { return !!RELAY && localStorage.getItem(RELAY_KEY) === '1'; } catch { return false; } })();
 const apiUrl = () => useRelay ? RELAY : API;
 // Ключ Google Drive API для поиска по правилам (README → «Поиск по правилам»). Пусто — строки поиска нет.
-const DRIVE_KEY = '';
+const DRIVE_KEY = 'AIzaSyCMhqoWlsStdOEzzpAPLv3r7k43xkoO-dM';
 
 // Названия столбцов из Google-таблицы. Переименуете столбцы — поменяйте только здесь.
 const COL = { name: 'Название', min: 'Мин игроков', max: 'Макс игроков', time: 'Время', link: 'Ссылка', rules: 'Правила', cover: 'Обложка', place: 'Где искать', desc: 'Описание', kind: 'Тип', sleeves: 'Протекторы', first: 'Приоритет', cards: 'Карты', weight: 'Сложность', types: ['Coop', 'Noncoop', 'Traitor'] };  // «Протекторы» — 1, если карты в протекторах  // «Приоритет» — 1, если игру упаковать в протекторы в первую очередь  // «Карты» — сколько и какого размера («110 шт. 56×87»)  // «Сложность» — средний «вес» правил с BoardGameGeek, 1–5  // «Тип» — вид игры через запятую («Вечеринка, Скрытые роли и блеф»); Coop/Noncoop/Traitor на сайте — «Режим»
