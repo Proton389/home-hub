@@ -127,6 +127,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; }
 .chip[aria-pressed=true] { color: var(--c); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.mark0 { --c: var(--accent); } .mark1 { --c: var(--warn); }
 .t0 { --c: var(--t0); } .t1 { --c: var(--t1); } .t2 { --c: var(--t2); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 2px 12px; color: var(--muted); font-size: 14px; }
 .meta .spacer { flex: 1; }
@@ -371,7 +372,7 @@ const apiUrl = () => useRelay ? RELAY : API;
 const DRIVE_KEY = 'AIzaSyCMhqoWlsStdOEzzpAPLv3r7k43xkoO-dM';
 
 // Названия столбцов из Google-таблицы. Переименуете столбцы — поменяйте только здесь.
-const COL = { name: 'Название', min: 'Мин игроков', max: 'Макс игроков', time: 'Время', link: 'Ссылка', rules: 'Правила', cover: 'Обложка', place: 'Где искать', desc: 'Описание', kind: 'Тип', sleeves: 'Протекторы', first: 'Приоритет', cards: 'Карты', weight: 'Сложность', types: ['Coop', 'Noncoop', 'Traitor'] };  // «Протекторы» — 1, если карты в протекторах  // «Приоритет» — 1, если игру упаковать в протекторы в первую очередь  // «Карты» — сколько и какого размера («110 шт. 56×87»)  // «Сложность» — средний «вес» правил с BoardGameGeek, 1–5  // «Тип» — вид игры через запятую («Вечеринка, Скрытые роли и блеф»); Coop/Noncoop/Traitor на сайте — «Режим»
+const COL = { name: 'Название', min: 'Мин игроков', max: 'Макс игроков', time: 'Время', link: 'Ссылка', rules: 'Правила', cover: 'Обложка', place: 'Где искать', desc: 'Описание', kind: 'Тип', sleeves: 'Протекторы', first: 'Приоритет', cards: 'Карты', weight: 'Сложность', added: 'Добавлена', types: ['Coop', 'Noncoop', 'Traitor'] };  // «Протекторы» — 1, если карты в протекторах  // «Приоритет» — 1, если игру упаковать в протекторы в первую очередь  // «Карты» — сколько и какого размера («110 шт. 56×87»)  // «Сложность» — средний «вес» правил с BoardGameGeek, 1–5  // «Добавлена» — дата появления в коллекции (ДД.ММ.ГГГГ), у новых игр ставится сама  // «Тип» — вид игры через запятую («Вечеринка, Скрытые роли и блеф»); Coop/Noncoop/Traitor на сайте — «Режим»
 // Как типы подписаны на сайте (ключи — названия столбцов в таблице).
 const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревновательная', Traitor: 'С предателем' };
 const typeLabel = t => TYPE_LABEL[t] ?? t;
@@ -734,6 +735,7 @@ async function showGameForm(g = null, prefill = {}, onSaved = null) {
     if (h === COL.desc) return `<label class="field">${label}<textarea data-col="${esc(h)}" rows="4">${v}</textarea></label>`;
     if (h === COL.rules) return `<label class="field">${label}<textarea data-col="${esc(h)}" rows="3" placeholder="Основные правила — https://drive.google.com/…&#10;Дополнение «…» — https://…">${v}</textarea><div class="muted hint">Несколько буклетов — каждый с новой строки, подпись перед ссылкой необязательна.</div></label>`;
     if (numeric.includes(h)) return `<label class="field num">${label}<input type="number" min="0" inputmode="numeric" data-col="${esc(h)}" value="${v}"></label>`;
+    if (h === COL.added && (parseDate(val(h)) || !val(h).trim())) return `<label class="field">${label}<input type="date" data-col="${esc(h)}" value="${toISO(parseDate(val(h)) || (g ? null : new Date()))}"></label>`;
     if (h === COL.kind) return `<label class="field">${label}<input data-col="${esc(h)}" value="${v}" placeholder="Через запятую, например «Вечеринка, Скрытые роли и блеф»"><div class="muted hint">Уже есть: ${esc(allKinds().join(', ') || '—')}</div></label>`;
     return `<label class="field">${label}<input ${urls.includes(h) ? 'inputmode="url" placeholder="https://…"' : h === COL.weight ? 'inputmode="decimal" placeholder="От 1 до 5 — как на BoardGameGeek"' : ''} data-col="${esc(h)}" value="${v}" ${h === COL.name ? 'required' : ''}></label>`;
   };
@@ -752,7 +754,7 @@ async function showGameForm(g = null, prefill = {}, onSaved = null) {
   f.onsubmit = e => {
     e.preventDefault();
     const fields = {};
-    f.querySelectorAll('[data-col]').forEach(el => { fields[el.dataset.col] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value.trim(); });
+    f.querySelectorAll('[data-col]').forEach(el => { fields[el.dataset.col] = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.type === 'date' ? fromISO(el.value) : el.value.trim(); });
     const name = fields[COL.name];
     if (!name) return err('Укажите название');
     if (db.games.some(x => x !== g && norm(x[COL.name]) === norm(name))) return err('Такая игра уже есть в коллекции');
@@ -814,11 +816,15 @@ document.addEventListener('click', e => {
 
 /* ---------- Подбор ---------- */
 
-const F = { q: '', players: '', time: '', types: [], kinds: [], levels: [], sort: 'name', open: false };
+const F = { q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name', open: false };
 const kindsOf = g => splitNames(g[COL.kind]);
 // Уровни сложности для фильтра — по «весу» с BoardGameGeek; игры без сложности в них не попадают
 const LEVELS = ['Лёгкие', 'Средние', 'Сложные'], LEVEL_HINT = ['до 2 из 5', 'от 2 до 3', 'от 3 и выше'];
 const levelOf = g => { const w = num(g[COL.weight]); return !w ? '' : LEVELS[w < 2 ? 0 : w < 3 ? 1 : 2]; };
+// Метки на карточке: «Новинка» — добавлена не раньше NEW_DAYS дней назад, «Полка позора» — ни одной партии (снимается сама с первой записанной партией)
+const NEW_DAYS = 90, MARKS = ['Новинка', 'Полка позора'];
+const addedOf = g => parseDate(g[COL.added]);
+const marksOf = g => [addedOf(g) > Date.now() - NEW_DAYS * 864e5 && MARKS[0], !playsOf(g[COL.name]) && MARKS[1]].filter(Boolean);
 const allKinds = () => [...new Set(db.games.flatMap(kindsOf))].sort(byName);  // кнопки фильтра — из того, что записано в таблице
 const SORTS = {
   name: ['По названию', (a, b) => byName(a[COL.name], b[COL.name])],
@@ -826,6 +832,8 @@ const SORTS = {
   rare: ['Реже всего играли', (a, b) => playsOf(a[COL.name]) - playsOf(b[COL.name])],
   often: ['Чаще всего играли', (a, b) => playsOf(b[COL.name]) - playsOf(a[COL.name])],
   rating: ['Лучшие по оценке', (a, b) => (ratingOf(b[COL.name])?.avg ?? -1) - (ratingOf(a[COL.name])?.avg ?? -1) || byName(a[COL.name], b[COL.name])],
+  fresh: ['Сначала новые', (a, b) => (addedOf(b) ?? 0) - (addedOf(a) ?? 0) || byName(a[COL.name], b[COL.name])],
+  old: ['Сначала старые', (a, b) => (addedOf(a) ?? Infinity) - (addedOf(b) ?? Infinity) || byName(a[COL.name], b[COL.name])],
   stale: ['Давно не играли', (a, b) => (lastPlayed(a[COL.name]) ?? 0) - (lastPlayed(b[COL.name]) ?? 0) || byName(a[COL.name], b[COL.name])],
 };
 
@@ -837,7 +845,8 @@ function filtered() {
     (!t || num(g[COL.time]) <= t) &&
     (!F.types.length || F.types.some(k => num(g[k]) === 1)) &&
     (!F.kinds.length || kindsOf(g).some(k => F.kinds.includes(k))) &&
-    (!F.levels.length || F.levels.includes(levelOf(g)))
+    (!F.levels.length || F.levels.includes(levelOf(g))) &&
+    (!F.marks.length || F.marks.every(m => marksOf(g).includes(m)))
   ).sort(SORTS[F.sort][1]);
 }
 
@@ -855,7 +864,7 @@ function gameFacts(g) {
   const r = ratingOf(g[COL.name]), place = String(g[COL.place] ?? '').trim(), w = num(g[COL.weight]);
   return `<div class="facts"><span title="${esc(COL.min)} / ${esc(COL.max)}">${ICON.users}${esc(players)}</span><span title="${esc(COL.time)}">${ICON.clock}${esc(g[COL.time])} мин</span>${w ? `<span title="Сложность правил по BoardGameGeek: ${w.toFixed(1)} из 5">${ICON.gauge}${w.toFixed(1)}</span>` : ''}${r ? `<span class="rating" title="Средняя оценка ${r.avg.toFixed(1)} из 5, оценок: ${r.count}">${ICON.star}${r.avg.toFixed(1)}</span>` : ''}</div>
     ${place ? `<div class="place" title="${esc(COL.place)}">${ICON.pin}${esc(place)}</div>` : ''}
-    <div class="badges">${COL.types.map((t, i) => num(g[t]) === 1 ? `<span class="badge t${i}">${esc(typeLabel(t))}</span>` : '').join('')}</div>`;
+    <div class="badges">${COL.types.map((t, i) => num(g[t]) === 1 ? `<span class="badge t${i}">${esc(typeLabel(t))}</span>` : '').join('')}${marksOf(g).map((m, i) => `<span class="badge mark${i}">${m}</span>`).join('')}</div>`;
 }
 
 // Тихая приписка у «Партий» в окне «Подробнее»: « · карты: 110 шт. 56×87, в протекторах»; нет данных — ничего
@@ -877,7 +886,7 @@ function gameCard(g) {
 function showGame(g) {
   openGame = g;
   const name = String(g[COL.name]).trim(), link = String(g[COL.link] ?? ''), r = ratingOf(name), last = lastPlayed(name);
-  const onCard = new Set([COL.name, COL.min, COL.max, COL.time, COL.link, COL.rules, COL.cover, COL.place, COL.sleeves, COL.first, COL.cards, COL.weight, PLAYS.count, ...COL.types]);
+  const onCard = new Set([COL.name, COL.min, COL.max, COL.time, COL.link, COL.rules, COL.cover, COL.place, COL.sleeves, COL.first, COL.cards, COL.weight, COL.added, PLAYS.count, ...COL.types]);
   const extra = Object.entries(g).filter(([k, v]) => !onCard.has(k) && String(v ?? '').trim());
   const ratingRows = allPlayers().filter(p => playedBy(name, p.name)).map(p => {  // оценивают только те, кто играл
     const v = r?.by.get(norm(p.name)) ?? 0;
@@ -893,7 +902,7 @@ function showGame(g) {
     <div class="field"><span>Оценки${r ? ` · средняя ${r.avg.toFixed(1)} из 5` : ''}</span>
       <div class="ratings">${ratingRows || '<span class="muted">Оценить игру смогут те, кто в неё сыграл: запишите партию — и здесь появятся игроки.</span>'}</div>
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
-    <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
+    <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
   </div>`;
   $('#close').onclick = () => d.close();
   $('#edit-game').onclick = () => showGameForm(g);
@@ -1081,6 +1090,7 @@ function renderPicker(el) {
       <div class="field fit opt"><span>Режим</span><div class="chips">${COL.types.map((t, i) => `<button class="chip t${i}" data-type="${esc(t)}" aria-pressed="${F.types.includes(t)}">${esc(typeLabel(t))}</button>`).join('')}</div></div>
       ${allKinds().length ? `<div class="field kinds opt"><span>Тип</span><div class="chips">${allKinds().map(k => `<button class="chip" data-kind="${esc(k)}" aria-pressed="${F.kinds.includes(k)}">${esc(k)}</button>`).join('')}</div></div>` : ''}
       ${db.games.some(levelOf) ? `<div class="field fit opt"><span>Сложность</span><div class="chips">${LEVELS.map((l, i) => `<button class="chip" data-level="${l}" title="${LEVEL_HINT[i]}" aria-pressed="${F.levels.includes(l)}">${l}</button>`).join('')}</div></div>` : ''}
+      <div class="field fit opt"><span>Метки</span><div class="chips">${MARKS.map((m, i) => `<button class="chip mark${i}" data-mark="${m}" aria-pressed="${F.marks.includes(m)}">${m}</button>`).join('')}</div></div>
       <label class="field opt"><span>Сортировка</span><select id="f-sort">${Object.entries(SORTS).map(([k, [title]]) => `<option value="${k}" ${k === F.sort ? 'selected' : ''}>${title}</option>`).join('')}</select></label>
       <button class="btn primary" id="random">${ICON.dice} Случайная игра</button>
     </div>
@@ -1091,7 +1101,7 @@ function renderPicker(el) {
     <div class="grid" id="results"></div>`;
 
   const showResults = () => {
-    const list = filtered(), set = [F.players, F.time, ...F.types, ...F.kinds, ...F.levels].filter(Boolean).length + (F.sort !== 'name');
+    const list = filtered(), set = [F.players, F.time, ...F.types, ...F.kinds, ...F.levels, ...F.marks].filter(Boolean).length + (F.sort !== 'name');
     $('#f-more').textContent = `${F.open ? 'Скрыть фильтры' : 'Фильтры'}${set ? ` · ${set}` : ''}`;
     $('#count').textContent = `Подходит ${list.length} из ${db.games.length}`;
     $('#results').innerHTML = list.map(gameCard).join('') || '<div class="empty">Ничего не нашлось — ослабьте фильтры</div>';
@@ -1130,7 +1140,13 @@ function renderPicker(el) {
     b.setAttribute('aria-pressed', F.levels.includes(l));
     showResults();
   });
-  $('#reset').onclick = () => { Object.assign(F, { q: '', players: '', time: '', types: [], kinds: [], levels: [], sort: 'name' }); render(); };
+  el.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
+    const m = b.dataset.mark;
+    F.marks = F.marks.includes(m) ? F.marks.filter(x => x !== m) : [...F.marks, m];
+    b.setAttribute('aria-pressed', F.marks.includes(m));
+    showResults();
+  });
+  $('#reset').onclick = () => { Object.assign(F, { q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name' }); render(); };
   $('#random').onclick = () => showRandom();
   $('#add-game').onclick = () => showGameForm();
   $('#refresh').onclick = refreshGames;
