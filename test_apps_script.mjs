@@ -128,6 +128,11 @@ assert.match(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', ol
 t.post({ op: 'comment', id: r1.id, player: 'Оверлорд', text: 'Вторая' });
 assert.deepEqual(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', old: 'Лучшая партия', text: '' }), { ok: true });  // пустой текст — удалить
 assert.deepEqual(t.get().comments.map(c => c['Комментарий']), ['Вторая']);
+const r3 = t.post(play('Skull', ['Оверлорд'], []));  // удаление партии удаляет её комментарии, чужие остаются
+t.post({ op: 'comment', id: r3.id, player: 'Оверлорд', text: 'a' });
+t.post({ op: 'comment', id: r3.id, player: 'Оверлорд', text: 'b' });
+assert.deepEqual(t.post({ op: 'unlog', id: r3.id }), { ok: true });
+assert.deepEqual(t.get().comments.map(c => c['Комментарий']), ['Вторая']);
 
 // игроки: сохранение листа целиком возвращает правильные счётчики, даже если прислали устаревшие
 const stale = t.get().players.map(p => ({ ...p, Партий: 99 }));

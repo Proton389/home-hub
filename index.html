@@ -711,9 +711,11 @@ async function editPlay(entry, game, date, players, winners, note, scores) {
 async function deletePlay(entry) {
   if (!entry || !confirm(`Удалить запись «${entry[LOG.game]}» от ${entry[LOG.date]}?`)) return;
   const i = db.log.indexOf(entry);
+  const comments = db.comments;
   db.log.splice(i, 1);
+  db.comments = comments.filter(c => String(c[CMT.id]) !== String(entry[LOG.id]));
   render();
-  if (!await send(() => ({ op: 'unlog', id: entry[LOG.id] }), 'Запись удалена')) { db.log.splice(i, 0, entry); render(); }
+  if (!await send(() => ({ op: 'unlog', id: entry[LOG.id] }), 'Запись удалена')) { db.log.splice(i, 0, entry); db.comments = comments; render(); }
 }
 
 let openGame = null;  // игра, открытая в окне «Подробнее», — чтобы перерисовать звёзды после оценки

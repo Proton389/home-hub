@@ -86,6 +86,11 @@ function doPost(e) {
       var log = ss.getSheetByName(LOG_SHEET), row = log && findRow(log, ['ID'], [req.id]);
       if (!row) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
       log.deleteRow(row);
+      var cs2 = ss.getSheetByName(COMMENTS_SHEET);  // комментарии к партии уходят вместе с ней
+      if (cs2 && cs2.getLastRow() > 1) {
+        var cv = cs2.getDataRange().getDisplayValues(), ci = cv[0].indexOf('ID');
+        for (var k = cv.length - 1; k >= 1; k--) if (norm(cv[k][ci]) === norm(req.id)) cs2.deleteRow(k + 1);  // снизу вверх, чтобы номера строк не сдвигались
+      }
       syncCounters(ss);
       return json({ ok: true });
     }
