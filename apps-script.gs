@@ -36,6 +36,16 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     var req = JSON.parse(e.postData.contents), ss = SpreadsheetApp.getActive();
+    if (req.op === 'comment') {  // комментарий участника к партии, до 250 символов; пароль не нужен — только добавить, править и удалять — с паролем
+      if (!text(req.id, 40) || !text(req.player, 100) || !text(req.text, 250)) return json({ error: 'неверный запрос' });
+      lock.waitLock(20000);
+      var lgc = ss.getSheetByName(LOG_SHEET), atc = lgc && findRow(lgc, ['ID'], [req.id]);
+      if (!atc) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
+      var lv = lgc.getDataRange().getDisplayValues();
+      if (!lv[atc - 1][lv[0].indexOf('Игроки')].split(',').some(function (n) { return norm(n) === norm(req.player); })) return json({ error: 'Комментирует только участник партии' });
+      getOrCreate(ss, COMMENTS_SHEET, COMMENT_COLS).appendRow([safe(req.id), safe(req.player.trim()), safe(req.text.trim())]);
+      return json({ ok: true });
+    }
     var expected = PropertiesService.getScriptProperties().getProperty('PASSWORD');
     if (!expected || req.password !== expected) return json({ error: 'password' });
     var bad = json({ error: 'неверный запрос' });
@@ -92,16 +102,6 @@ function doPost(e) {
         for (var k = cv.length - 1; k >= 1; k--) if (norm(cv[k][ci]) === norm(req.id)) cs2.deleteRow(k + 1);  // снизу вверх, чтобы номера строк не сдвигались
       }
       syncCounters(ss);
-      return json({ ok: true });
-    }
-    if (req.op === 'comment') {  // комментарий участника к партии, до 250 символов
-      if (!text(req.id, 40) || !text(req.player, 100) || !text(req.text, 250)) return bad;
-      lock.waitLock(20000);
-      var lgc = ss.getSheetByName(LOG_SHEET), atc = lgc && findRow(lgc, ['ID'], [req.id]);
-      if (!atc) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
-      var lv = lgc.getDataRange().getDisplayValues();
-      if (!lv[atc - 1][lv[0].indexOf('Игроки')].split(',').some(function (n) { return norm(n) === norm(req.player); })) return json({ error: 'Комментирует только участник партии' });
-      getOrCreate(ss, COMMENTS_SHEET, COMMENT_COLS).appendRow([safe(req.id), safe(req.player.trim()), safe(req.text.trim())]);
       return json({ ok: true });
     }
     if (req.op === 'editComment') {  // исправить комментарий (строка ищется по записи, игроку и старому тексту); пустой текст — удалить

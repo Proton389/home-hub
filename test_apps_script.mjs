@@ -119,6 +119,8 @@ assert.match(t.post({ op: 'unlog', id: r2.id }).error, /нет/);
 // комментарии: только участник партии, до 250 символов, только к существующей записи
 assert.deepEqual(t.post({ op: 'comment', id: r1.id, player: 'азраэль', text: ' Отличная партия ' }), { ok: true });
 assert.match(t.post({ op: 'comment', id: r1.id, player: 'Чужой', text: 'x' }).error, /участник/);
+assert.match(t.post({ op: 'comment', id: r1.id, player: 'Чужой', text: 'x', password: undefined }).error, /участник/);  // без пароля — та же проверка
+assert.equal(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', old: 'x', text: '', password: undefined }).error, 'password');  // править и удалять — только с паролем
 assert.match(t.post({ op: 'comment', id: 'нет', player: 'Азраэль', text: 'x' }).error, /нет/);
 assert.ok(t.post({ op: 'comment', id: r1.id, player: 'Азраэль', text: 'x'.repeat(251) }).error);
 assert.deepEqual(t.get().comments, [{ ID: r1.id, Игрок: 'азраэль', Комментарий: 'Отличная партия' }]);

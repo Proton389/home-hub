@@ -527,7 +527,7 @@ function send(body, msg) {  // body() собирает запрос в моме�
 async function sendSave(body, msg = 'Сохранено') {
   let wrong = false;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (!getPw()) {
+    if (!getPw() && body().op !== 'comment') {  // комментарий к партии добавляется без пароля
       const pw = await askPassword(wrong);
       if (!pw) { toast('Не сохранено: нужен пароль', true); return false; }
       setPw(pw);
