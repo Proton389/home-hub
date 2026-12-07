@@ -122,6 +122,12 @@ assert.match(t.post({ op: 'comment', id: r1.id, player: 'Чужой', text: 'x' 
 assert.match(t.post({ op: 'comment', id: 'нет', player: 'Азраэль', text: 'x' }).error, /нет/);
 assert.ok(t.post({ op: 'comment', id: r1.id, player: 'Азраэль', text: 'x'.repeat(251) }).error);
 assert.deepEqual(t.get().comments, [{ ID: r1.id, Игрок: 'азраэль', Комментарий: 'Отличная партия' }]);
+assert.deepEqual(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', old: 'Отличная партия', text: 'Лучшая партия' }), { ok: true });
+assert.equal(t.get().comments[0]['Комментарий'], 'Лучшая партия');
+assert.match(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', old: 'Отличная партия', text: 'x' }).error, /нет/);
+t.post({ op: 'comment', id: r1.id, player: 'Оверлорд', text: 'Вторая' });
+assert.deepEqual(t.post({ op: 'editComment', id: r1.id, player: 'Азраэль', old: 'Лучшая партия', text: '' }), { ok: true });  // пустой текст — удалить
+assert.deepEqual(t.get().comments.map(c => c['Комментарий']), ['Вторая']);
 
 // игроки: сохранение листа целиком возвращает правильные счётчики, даже если прислали устаревшие
 const stale = t.get().players.map(p => ({ ...p, Партий: 99 }));

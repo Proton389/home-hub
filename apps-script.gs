@@ -99,6 +99,15 @@ function doPost(e) {
       getOrCreate(ss, COMMENTS_SHEET, COMMENT_COLS).appendRow([safe(req.id), safe(req.player.trim()), safe(req.text.trim())]);
       return json({ ok: true });
     }
+    if (req.op === 'editComment') {  // исправить комментарий (строка ищется по записи, игроку и старому тексту); пустой текст — удалить
+      if (!text(req.id, 40) || !text(req.player, 100) || !text(req.old, 250) || !text(req.text, 250, true)) return bad;
+      lock.waitLock(20000);
+      var cs = ss.getSheetByName(COMMENTS_SHEET), cr = cs && findRow(cs, COMMENT_COLS, [req.id, req.player, req.old]);
+      if (!cr) return json({ error: 'Такого комментария нет — обновите страницу' });
+      if (req.text.trim()) cs.getRange(cr, cs.getRange(1, 1, 1, cs.getLastColumn()).getDisplayValues()[0].indexOf('Комментарий') + 1).setValue(safe(req.text.trim()));
+      else cs.deleteRow(cr);
+      return json({ ok: true });
+    }
     if (req.op === 'rate') {
       if (!text(req.game, 200) || !text(req.player, 100) || [0, 1, 2, 3, 4, 5].indexOf(req.value) < 0) return bad;
       if (req.value && !playedGame(ss, req.game, req.player)) return json({ error: 'Оценку ставит только тот, кто играл в эту игру' });

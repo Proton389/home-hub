@@ -289,6 +289,7 @@ td input:not([type=number]) { min-width: 130px; }
 .log-date { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; padding-top: 1px; }
 .log-game { font-weight: 700; }
 .log-note { font-size: 14px; margin-top: 2px; }
+.log-comment .btn.icon { width: 24px; min-width: 24px; height: 24px; padding: 0; vertical-align: middle; }
 .log-comment { font-size: 14px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
 .log-add { margin-top: 4px; padding: 2px 6px; }
 .comment-form { display: grid; gap: 6px; margin-top: 6px; }
@@ -1192,7 +1193,7 @@ async function refreshGames(e) {
 
 /* ---------- Статистика ---------- */
 
-const statsUI = { q: '', all: false, log: false, len: '', comment: null };  // comment — ID записи, у которой открыто окошко комментария
+const statsUI = { q: '', all: false, log: false, len: '', comment: null, editing: null };  // comment — ID записи, у которой открыто окошко комментария; editing — правимый комментарий
 // «Самые частые игры» по длительности (столбец «Время»): «до 60 мин» — 60 и меньше, «свыше 60 мин» — больше. Игры без времени — только во «Всех».
 const LENGTHS = [['', 'Все'], ['short', 'До 60 мин'], ['long', 'Свыше 60 мин']];
 
@@ -1280,22 +1281,40 @@ function renderLog() {
     const b = e.target.closest('[data-unlog]');
     if (b) deletePlay(db.log[b.dataset.unlog]);
     const c = e.target.closest('[data-comment]');
-    if (c) { statsUI.comment = statsUI.comment === c.dataset.comment ? null : c.dataset.comment; renderLog(); box.querySelector('.comment-form textarea')?.focus(); }
-    if (e.target.closest('[data-comment-cancel]')) { statsUI.comment = null; renderLog(); }
+    const ce = e.target.closest('[data-cmt-edit]'), cd = e.target.closest('[data-cmt-del]');
+    if (ce) { statsUI.editing = db.comments[ce.dataset.cmtEdit]; statsUI.comment = String(statsUI.editing[CMT.id]); renderLog(); box.querySelector('.comment-form textarea')?.focus(); }
+    if (cd && confirm('Удалить комментарий?')) editComment(db.comments[cd.dataset.cmtDel], '');
+    if (c) { statsUI.comment = statsUI.comment === c.dataset.comment ? null : c.dataset.comment; statsUI.editing = null; renderLog(); box.querySelector('.comment-form textarea')?.focus(); }
+    if (e.target.closest('[data-comment-cancel]')) { statsUI.comment = statsUI.editing = null; renderLog(); }
     if (e.target.closest('#log-more')) { statsUI.log = !statsUI.log; renderLog(); }
   };
+}
+
+// Правка комментария; text пустой — удаление. Строку в таблице скрипт ищет по записи, игроку и старому тексту.
+async function editComment(c, text) {
+  const old = c[CMT.text], i = db.comments.indexOf(c);
+  if (text) c[CMT.text] = text; else db.comments.splice(i, 1);
+  statsUI.comment = statsUI.editing = null;
+  render();
+  if (!await send(() => ({ op: 'editComment', id: c[CMT.id], player: c[CMT.player], old, text }), text ? 'Комментарий изменён' : 'Комментарий удалён')) {
+    if (text) c[CMT.text] = old; else db.comments.splice(i, 0, c);
+    render();
+  }
 }
 
 // Комментарии участников под записью журнала; «+ комментарий» открывает окошко: участник и текст до 250 символов
 function commentsBlock(e) {
   const id = String(e[LOG.id] ?? ''), list = db.comments.filter(c => String(c[CMT.id]) === id);
-  const shown = list.map(c => `<div class="log-comment"><b>${esc(c[CMT.player])}:</b> ${esc(c[CMT.text])}</div>`).join('');
+  const ed = statsUI.comment === id ? statsUI.editing : null;
+  const shown = list.map(c => c === ed ? '' : `<div class="log-comment"><b>${esc(c[CMT.player])}:</b> ${esc(c[CMT.text])}
+    <button class="btn icon ghost sm" data-cmt-edit="${db.comments.indexOf(c)}" title="Изменить комментарий" aria-label="Изменить комментарий">${ICON.edit}</button><button class="btn icon ghost sm" data-cmt-del="${db.comments.indexOf(c)}" title="Удалить комментарий" aria-label="Удалить комментарий">${ICON.trash}</button></div>`).join('');
   if (!id) return shown;
   if (statsUI.comment !== id) return `${shown}<button class="btn ghost sm log-add" data-comment="${esc(id)}">+ комментарий</button>`;
+  const txt = String(ed?.[CMT.text] ?? '');
   return `${shown}<form class="comment-form" data-comment-id="${esc(id)}">
-    <select name="player" aria-label="Участник">${splitNames(e[LOG.players]).map(n => `<option>${esc(n)}</option>`).join('')}</select>
-    <textarea name="text" rows="2" maxlength="250" required placeholder="Комментарий" aria-label="Комментарий"></textarea>
-    <div class="row"><span class="muted"><span class="cmt-left">250</span> символов осталось</span><button type="button" class="btn ghost sm" data-comment-cancel>Отмена</button><button class="btn primary sm">Сохранить</button></div>
+    <select name="player" aria-label="Участник" ${ed ? 'disabled' : ''}>${(ed ? [ed[CMT.player]] : splitNames(e[LOG.players])).map(n => `<option>${esc(n)}</option>`).join('')}</select>
+    <textarea name="text" rows="2" maxlength="250" required placeholder="Комментарий" aria-label="Комментарий">${esc(txt)}</textarea>
+    <div class="row"><span class="muted"><span class="cmt-left">${250 - txt.length}</span> символов осталось</span><button type="button" class="btn ghost sm" data-comment-cancel>Отмена</button><button class="btn primary sm">Сохранить</button></div>
   </form>`;
 }
 document.addEventListener('input', e => {
@@ -1308,6 +1327,7 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   const text = f.elements.text.value.trim(), player = f.elements.player.value, id = f.dataset.commentId;
   if (!text) return toast('Напишите комментарий', true);
+  if (statsUI.editing) return editComment(statsUI.editing, text);
   const row = { [CMT.id]: id, [CMT.player]: player, [CMT.text]: text };
   db.comments.push(row);
   statsUI.comment = null;
