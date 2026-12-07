@@ -874,7 +874,7 @@ function gameFacts(g) {
   const r = ratingOf(g[COL.name]), place = String(g[COL.place] ?? '').trim(), w = num(g[COL.weight]);
   return `<div class="facts"><span title="${esc(COL.min)} / ${esc(COL.max)}">${ICON.users}${esc(players)}</span><span title="${esc(COL.time)}">${ICON.clock}${esc(g[COL.time])} мин</span>${w ? `<span title="Сложность правил по BoardGameGeek: ${w.toFixed(1)} из 5">${ICON.gauge}${w.toFixed(1)}</span>` : ''}${r ? `<span class="rating" title="Средняя оценка ${r.avg.toFixed(1)} из 5, оценок: ${r.count}">${ICON.star}${r.avg.toFixed(1)}</span>` : ''}</div>
     ${place ? `<div class="place" title="${esc(COL.place)}">${ICON.pin}${esc(place)}</div>` : ''}
-    <div class="badges">${COL.types.map((t, i) => num(g[t]) === 1 ? `<span class="badge t${i}">${esc(typeLabel(t))}</span>` : '').join('')}${marksOf(g).map((m, i) => `<span class="badge mark${i}">${m}</span>`).join('')}</div>`;
+    <div class="badges">${COL.types.map((t, i) => num(g[t]) === 1 ? `<span class="badge t${i}">${esc(typeLabel(t))}</span>` : '').join('')}${marksOf(g).map(m => `<span class="badge mark${MARKS.indexOf(m)}">${m}</span>`).join('')}</div>`;
 }
 
 // Тихая приписка у «Партий» в окне «Подробнее»: « · карты: 110 шт. 56×87, в протекторах»; нет данных — ничего
