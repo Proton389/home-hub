@@ -116,6 +116,13 @@ assert.deepEqual(t.col('Лист1', 'Партий'), ['1', '1', '']);
 assert.deepEqual(t.get().players.map(p => [p['Игрок'], p['Партий'], p['Побед']]), [['Оверлорд', '2', '1'], ['Азраэль ', '1', '1'], ['Новенький', '1', '0']]);
 assert.match(t.post({ op: 'unlog', id: r2.id }).error, /нет/);
 
+// комментарии: только участник партии, до 250 символов, только к существующей записи
+assert.deepEqual(t.post({ op: 'comment', id: r1.id, player: 'азраэль', text: ' Отличная партия ' }), { ok: true });
+assert.match(t.post({ op: 'comment', id: r1.id, player: 'Чужой', text: 'x' }).error, /участник/);
+assert.match(t.post({ op: 'comment', id: 'нет', player: 'Азраэль', text: 'x' }).error, /нет/);
+assert.ok(t.post({ op: 'comment', id: r1.id, player: 'Азраэль', text: 'x'.repeat(251) }).error);
+assert.deepEqual(t.get().comments, [{ ID: r1.id, Игрок: 'азраэль', Комментарий: 'Отличная партия' }]);
+
 // игроки: сохранение листа целиком возвращает правильные счётчики, даже если прислали устаревшие
 const stale = t.get().players.map(p => ({ ...p, Партий: 99 }));
 assert.deepEqual(t.post({ key: 'players', rows: stale }), { ok: true });

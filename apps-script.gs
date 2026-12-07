@@ -8,6 +8,7 @@ var WRITABLE = ['preorders', 'players', 'sleeves'];  // эти листы сай
 // «Очки» — «Мэри: 120, Инна: 95», только у тех, кому их вписали (в играх на победу/поражение столбец пустой)
 var LOG_SHEET = 'Журнал', LOG_SCORES = 'Очки', LOG_COLS = ['ID', 'Дата', 'Игра', 'Игроки', 'Победители', 'Заметка', LOG_SCORES];
 var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'Оценка'];
+var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -22,6 +23,7 @@ function doGet() {
     data.gameColumns = games.getRange(1, 1, 1, Math.max(1, games.getLastColumn())).getDisplayValues()[0].filter(Boolean);  // поля формы «Новая игра»
     data.log = readNamed(ss, LOG_SHEET);
     data.ratings = readNamed(ss, RATINGS_SHEET);
+    data.comments = readNamed(ss, COMMENTS_SHEET);
     data.sleeves = readNamed(ss, SLEEVES_SHEET);
     return json(data);
   } catch (err) {
@@ -85,6 +87,16 @@ function doPost(e) {
       if (!row) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
       log.deleteRow(row);
       syncCounters(ss);
+      return json({ ok: true });
+    }
+    if (req.op === 'comment') {  // комментарий участника к партии, до 250 символов
+      if (!text(req.id, 40) || !text(req.player, 100) || !text(req.text, 250)) return bad;
+      lock.waitLock(20000);
+      var lgc = ss.getSheetByName(LOG_SHEET), atc = lgc && findRow(lgc, ['ID'], [req.id]);
+      if (!atc) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
+      var lv = lgc.getDataRange().getDisplayValues();
+      if (!lv[atc - 1][lv[0].indexOf('Игроки')].split(',').some(function (n) { return norm(n) === norm(req.player); })) return json({ error: 'Комментирует только участник партии' });
+      getOrCreate(ss, COMMENTS_SHEET, COMMENT_COLS).appendRow([safe(req.id), safe(req.player.trim()), safe(req.text.trim())]);
       return json({ ok: true });
     }
     if (req.op === 'rate') {

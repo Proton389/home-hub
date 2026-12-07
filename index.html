@@ -289,6 +289,12 @@ td input:not([type=number]) { min-width: 130px; }
 .log-date { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; padding-top: 1px; }
 .log-game { font-weight: 700; }
 .log-note { font-size: 14px; margin-top: 2px; }
+.log-comment { font-size: 14px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+.log-add { margin-top: 4px; padding: 2px 6px; }
+.comment-form { display: grid; gap: 6px; margin-top: 6px; }
+.comment-form textarea { resize: vertical; }
+.comment-form .row { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.comment-form .row .muted { margin-right: auto; font-size: 12px; }
 .winner { display: inline-flex; align-items: center; gap: 3px; color: var(--text); font-weight: 600; }
 .winner svg { color: var(--warn); }
 .pts { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -382,6 +388,7 @@ const SLV = { name: 'Название', size: 'Размер', count: 'Колич
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
 const RATE = { game: 'Игра', player: 'Игрок', value: 'Оценка' };  // лист «Оценки»
+const CMT = { id: 'ID', player: 'Игрок', text: 'Комментарий' };  // лист «Комментарии» — комментарии участников к партиям
 
 const svg = (p, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICON = {
@@ -410,7 +417,7 @@ const BRANCHES = [
   ] },
 ];
 
-let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [] };
+let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [], comments: [] };
 let branch, tab;
 
 const $ = s => document.querySelector(s);
@@ -442,7 +449,7 @@ async function fetchData() {
     try { localStorage.setItem(RELAY_KEY, '1'); } catch {}
   }
   if (data.error) throw new Error(data.error);
-  const fresh = { log: [], ratings: [], sleeves: [], ...data };
+  const fresh = { log: [], ratings: [], sleeves: [], comments: [], ...data };
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), db: fresh })); } catch {}
   $('#offline').hidden = true;
   return fresh;
@@ -1185,7 +1192,7 @@ async function refreshGames(e) {
 
 /* ---------- Статистика ---------- */
 
-const statsUI = { q: '', all: false, log: false, len: '' };
+const statsUI = { q: '', all: false, log: false, len: '', comment: null };  // comment — ID записи, у которой открыто окошко комментария
 // «Самые частые игры» по длительности (столбец «Время»): «до 60 мин» — 60 и меньше, «свыше 60 мин» — больше. Игры без времени — только во «Всех».
 const LENGTHS = [['', 'Все'], ['short', 'До 60 мин'], ['long', 'Свыше 60 мин']];
 
@@ -1263,7 +1270,7 @@ function renderLog() {
       const who = splitNames(e[LOG.players]).map(n => (won.has(norm(n)) ? `<span class="winner" title="Победитель">${ICON.trophy}${esc(n)}</span>` : esc(n)) +
         (pts.has(norm(n)) ? ` <span class="pts" title="Очки">${esc(pts.get(norm(n)))}</span>` : '')).join(', ');
       return `<li><div class="log-date">${esc(e[LOG.date])}</div>
-        <div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${who}${won.size ? '' : ' · победила игра'}</div>${String(e[LOG.note] ?? '').trim() ? `<div class="log-note">${esc(e[LOG.note])}</div>` : ''}</div>
+        <div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${who}${won.size ? '' : ' · победила игра'}</div>${String(e[LOG.note] ?? '').trim() ? `<div class="log-note">${esc(e[LOG.note])}</div>` : ''}${commentsBlock(e)}</div>
         <div class="actions"><button class="btn icon ghost sm" data-edit-log="${i}" title="Изменить запись" aria-label="Изменить запись">${ICON.edit}</button><button class="btn icon ghost sm" data-unlog="${i}" title="Удалить запись" aria-label="Удалить запись">${ICON.trash}</button></div></li>`;
     }).join('')}</ul>${entries.length > 10 ? `<button class="btn ghost sm" id="log-more">${statsUI.log ? 'Свернуть' : `Показать все (${entries.length})`}</button>` : ''}`
     : '<div class="empty">Пока ни одной партии. Нажмите «Записать партию».</div>';
@@ -1272,9 +1279,41 @@ function renderLog() {
     if (ed) return showLogForm('', db.log[ed.dataset.editLog]);
     const b = e.target.closest('[data-unlog]');
     if (b) deletePlay(db.log[b.dataset.unlog]);
+    const c = e.target.closest('[data-comment]');
+    if (c) { statsUI.comment = statsUI.comment === c.dataset.comment ? null : c.dataset.comment; renderLog(); box.querySelector('.comment-form textarea')?.focus(); }
+    if (e.target.closest('[data-comment-cancel]')) { statsUI.comment = null; renderLog(); }
     if (e.target.closest('#log-more')) { statsUI.log = !statsUI.log; renderLog(); }
   };
 }
+
+// Комментарии участников под записью журнала; «+ комментарий» открывает окошко: участник и текст до 250 символов
+function commentsBlock(e) {
+  const id = String(e[LOG.id] ?? ''), list = db.comments.filter(c => String(c[CMT.id]) === id);
+  const shown = list.map(c => `<div class="log-comment"><b>${esc(c[CMT.player])}:</b> ${esc(c[CMT.text])}</div>`).join('');
+  if (!id) return shown;
+  if (statsUI.comment !== id) return `${shown}<button class="btn ghost sm log-add" data-comment="${esc(id)}">+ комментарий</button>`;
+  return `${shown}<form class="comment-form" data-comment-id="${esc(id)}">
+    <select name="player" aria-label="Участник">${splitNames(e[LOG.players]).map(n => `<option>${esc(n)}</option>`).join('')}</select>
+    <textarea name="text" rows="2" maxlength="250" required placeholder="Комментарий" aria-label="Комментарий"></textarea>
+    <div class="row"><span class="muted"><span class="cmt-left">250</span> символов осталось</span><button type="button" class="btn ghost sm" data-comment-cancel>Отмена</button><button class="btn primary sm">Сохранить</button></div>
+  </form>`;
+}
+document.addEventListener('input', e => {
+  const f = e.target.closest('.comment-form');
+  if (f) f.querySelector('.cmt-left').textContent = 250 - f.elements.text.value.length;
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.comment-form');
+  if (!f) return;
+  e.preventDefault();
+  const text = f.elements.text.value.trim(), player = f.elements.player.value, id = f.dataset.commentId;
+  if (!text) return toast('Напишите комментарий', true);
+  const row = { [CMT.id]: id, [CMT.player]: player, [CMT.text]: text };
+  db.comments.push(row);
+  statsUI.comment = null;
+  render();
+  if (!await send(() => ({ op: 'comment', id, player, text }), 'Комментарий добавлен')) { db.comments.splice(db.comments.indexOf(row), 1); render(); }
+});
 
 function topRated() {  // ранжированные полосы, один цвет: сравнить средние оценки точнее, чем долями
   const rows = db.games.map(g => ({ name: String(g[COL.name]).trim(), r: ratingOf(g[COL.name]) })).filter(x => x.r)
@@ -1923,7 +1962,7 @@ let cached = null;
 try { cached = JSON.parse(localStorage.getItem(CACHE_KEY)); } catch {}
 if (!API) $('#view').innerHTML = '<div class="empty">Сайт ещё не подключён к Google-таблице: впишите адрес Apps Script в строку <code>const API</code> в index.html (см. README.md).</div>';
 else {
-  if (cached?.db) { db = { log: [], ratings: [], sleeves: [], ...cached.db }; route(); }  // мгновенно — прошлая копия; свежая подгрузится следом
+  if (cached?.db) { db = { log: [], ratings: [], sleeves: [], comments: [], ...cached.db }; route(); }  // мгновенно — прошлая копия; свежая подгрузится следом
   refresh().catch(e => {
     if (cached?.db) {
       const at = new Date(cached.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
