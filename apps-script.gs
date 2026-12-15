@@ -3,12 +3,13 @@
 
 // раздел сайта → id листа (число после gid= в адресе таблицы). По id, чтобы переименование листов ничего не ломало.
 var SHEETS = { games: 0, preorders: 489614522, players: 515997837 };
-var WRITABLE = ['preorders', 'players', 'sleeves'];  // эти листы сайт сохраняет целиком
+var WRITABLE = ['preorders', 'players', 'sleeves', 'wishlist'];  // эти листы сайт сохраняет целиком
 // Журнал и оценки — отдельные листы; скрипт создаёт их сам при первой записи. Не переименовывайте их.
 // «Очки» — «Мэри: 120, Инна: 95», только у тех, кому их вписали (в играх на победу/поражение столбец пустой)
 var LOG_SHEET = 'Журнал', LOG_SCORES = 'Очки', LOG_COLS = ['ID', 'Дата', 'Игра', 'Игроки', 'Победители', 'Заметка', LOG_SCORES];
 var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'Оценка'];
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
+var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса'];  // что хотим купить; «Голоса» — имена игроков через запятую
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -25,6 +26,7 @@ function doGet() {
     data.ratings = readNamed(ss, RATINGS_SHEET);
     data.comments = readNamed(ss, COMMENTS_SHEET);
     data.sleeves = readNamed(ss, SLEEVES_SHEET);
+    data.wishlist = readNamed(ss, WISH_SHEET);
     return json(data);
   } catch (err) {
     return json({ error: String(err.message || err) });
@@ -125,7 +127,8 @@ function doPost(e) {
     }
     if (WRITABLE.indexOf(req.key) < 0 || !validRows(req.rows)) return bad;
     lock.waitLock(20000);  // два сохранения одновременно не перемешаются
-    writeSheet(req.key === 'sleeves' ? getOrCreate(ss, SLEEVES_SHEET, SLEEVE_COLS) : sheetById(ss, SHEETS[req.key]), req.rows);
+    var own = { sleeves: [SLEEVES_SHEET, SLEEVE_COLS], wishlist: [WISH_SHEET, WISH_COLS] }[req.key];
+    writeSheet(own ? getOrCreate(ss, own[0], own[1]) : sheetById(ss, SHEETS[req.key]), req.rows);
     if (req.key === 'players') syncCounters(ss);  // в присланной таблице могли быть устаревшие счётчики
     return json({ ok: true });
   } catch (err) {

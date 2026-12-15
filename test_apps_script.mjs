@@ -216,6 +216,13 @@ assert.deepEqual(t.get().sleeves, [{ Название: 'Mayday', Размер: '
 assert.deepEqual(t.post({ key: 'sleeves', rows: [] }), { ok: true });
 assert.deepEqual(t.get().sleeves, []);
 
+// вишлист: тот же путь, что у протекторов — лист создаётся первой записью
+t = setup();
+assert.deepEqual(t.get().wishlist, []);
+assert.deepEqual(t.post({ key: 'wishlist', rows: [{ Название: 'Ark Nova', Ссылка: '', Голоса: 'Мэри, Инна' }] }), { ok: true });
+assert.deepEqual(t.sheet('Вишлист').v, [['Название', 'Ссылка', 'Голоса'], ['Ark Nova', '', 'Мэри, Инна']]);
+assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: 'Мэри, Инна' }]);
+
 // обнуление = очистка журнала; оценки остаются
 t = setup();
 t.post(play('Ханаби', ['Оверлорд'], ['Оверлорд']));
