@@ -1595,7 +1595,8 @@ function receivePreorder(p) {
   if (!p) return;
   const name = String(p[PRE.name]).trim();
   const done = () => {
-    const i = db.preorders.indexOf(p);
+    // по названию, а не по ссылке: фоновое обновление данных подменяет db.preorders новыми объектами
+    const i = db.preorders.findIndex(x => norm(x[PRE.name]) === norm(name));
     if (i < 0) return;
     db.preorders.splice(i, 1);
     save('preorders', `«${name}» теперь в коллекции`);
