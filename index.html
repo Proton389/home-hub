@@ -1626,6 +1626,7 @@ function renderWishlist(el) {
       const url = safeUrl(w[WISH.link]);
       return `<div class="card"><div class="card-head"><h2>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(w[WISH.name])}</a>` : esc(w[WISH.name])}</h2>
         <span><button class="btn sm" data-got="${i}" title="Игра куплена — добавить в коллекцию">✓ Куплена</button>
+        <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
         <div class="chips" role="group" aria-label="Голоса">${names.map(n => `<button type="button" class="chip" data-vote="${i}" data-name="${esc(n)}" aria-pressed="${v.some(x => norm(x) === norm(n))}">${esc(n)}</button>`).join('')}</div>
         <div class="muted">${v.length} ${plural(v.length, 'голос', 'голоса', 'голосов')}</div></div>`;
@@ -1639,13 +1640,14 @@ function renderWishlist(el) {
     render();
   };
   $('#wish-list').onclick = e => {
-    const vote = e.target.closest('[data-vote]'), got = e.target.closest('[data-got]'), del = e.target.closest('[data-del]');
+    const vote = e.target.closest('[data-vote]'), got = e.target.closest('[data-got]'), pre = e.target.closest('[data-pre]'), del = e.target.closest('[data-del]');
     if (vote) {
       const w = db.wishlist[vote.dataset.vote], n = vote.dataset.name, v = splitNames(w[WISH.votes]);
       w[WISH.votes] = (v.some(x => norm(x) === norm(n)) ? v.filter(x => norm(x) !== norm(n)) : [...v, n]).join(', ');
       save('wishlist');
       render();
     } else if (got) receiveWish(db.wishlist[got.dataset.got]);
+    else if (pre) preorderWish(db.wishlist[pre.dataset.pre]);
     else if (del && confirm(`Удалить «${db.wishlist[del.dataset.del][WISH.name]}» из вишлиста?`)) {
       db.wishlist.splice(del.dataset.del, 1);
       save('wishlist', 'Удалено из вишлиста');
@@ -1654,17 +1656,46 @@ function renderWishlist(el) {
   };
 }
 
+function removeWish(name, msg) {
+  // по названию, а не по ссылке: фоновое обновление данных подменяет db.wishlist новыми объектами
+  const i = db.wishlist.findIndex(x => norm(x[WISH.name]) === norm(name));
+  if (i < 0) return;
+  db.wishlist.splice(i, 1);
+  save('wishlist', msg);
+  render();
+}
+
+// «В предзаказе»: спрашивает дату поступления; из вишлиста игра убирается, только когда предзаказ сохранился
+function preorderWish(w) {
+  if (!w) return;
+  const name = String(w[WISH.name]).trim();
+  const same = () => db.preorders.find(x => norm(x[PRE.name]) === norm(name));
+  const d = $('#dialog');
+  d.innerHTML = `<form class="dialog-body" id="wish-pre">
+    <div class="game-top"><h3 class="info-title">«${esc(name)}» — в предзаказы</h3><button type="button" class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
+    <label class="field"><span>Дата поступления (можно указать позже)</span><input name="date" type="date" value="${toISO(parseDate(same()?.[PRE.date]))}"></label>
+    <div class="dialog-actions"><button type="button" class="btn ghost" id="wp-cancel">Отмена</button><button class="btn primary">В предзаказы</button></div>
+  </form>`;
+  $('#wish-pre').onsubmit = async e => {
+    e.preventDefault();
+    const date = fromISO(e.target.elements.date.value), before = JSON.stringify(db.preorders);
+    d.close();
+    const p = same();
+    if (p) p[PRE.date] = date;
+    else db.preorders.push({ [PRE.name]: name, [PRE.date]: date });
+    if (await save('preorders', `«${name}» в предзаказах`)) removeWish(name, `«${name}» в предзаказах`);
+    else { db.preorders = JSON.parse(before); render(); }
+  };
+  $('#close').onclick = $('#wp-cancel').onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };
+  if (!d.open) d.showModal();
+}
+
 // «Куплена»: открывает форму новой игры; из вишлиста игра убирается, когда сохранена в коллекцию
 function receiveWish(w) {
   if (!w) return;
   const name = String(w[WISH.name]).trim();
-  const done = () => {
-    const i = db.wishlist.indexOf(w);
-    if (i < 0) return;
-    db.wishlist.splice(i, 1);
-    save('wishlist', `«${name}» теперь в коллекции`);
-    render();
-  };
+  const done = () => removeWish(name, `«${name}» теперь в коллекции`);
   if (db.games.some(g => norm(g[COL.name]) === norm(name))) {
     if (confirm(`«${name}» уже есть в коллекции. Убрать из вишлиста?`)) done();
     return;
