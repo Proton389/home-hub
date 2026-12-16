@@ -1415,6 +1415,41 @@ function renderPlayers() {
   };
 }
 
+/* ---------- Профиль: соперники, рекорды, серии ---------- */
+
+function playerExtras(name) {
+  const k = norm(name), [coopCol, ...versus] = COL.types;
+  // чисто кооперативная игра: в ней побеждают вместе, поэтому в соперников и коронную игру она не идёт
+  const coop = new Set(db.games.filter(g => num(g[coopCol]) === 1 && !versus.some(t => num(g[t]) === 1)).map(g => norm(g[COL.name])));
+  const rivals = new Map(), games = new Map(), mine = new Map(), house = new Map();
+  let streak = 0, longest = 0;
+  const log = db.log.map((e, i) => ({ e, i, d: parseDate(e[LOG.date]) })).sort((a, b) => (a.d ?? 0) - (b.d ?? 0) || a.i - b.i);
+  for (const { e } of log) {
+    const game = String(e[LOG.game]).trim(), gk = norm(game), pts = parseScores(e[LOG.scores]);
+    for (const v of pts.values()) house.set(gk, Math.max(house.get(gk) ?? -Infinity, Number(v)));
+    const players = splitNames(e[LOG.players]);
+    if (!players.some(n => norm(n) === k)) continue;
+    if (pts.has(k) && !(mine.get(gk)?.v >= Number(pts.get(k)))) mine.set(gk, { game, v: Number(pts.get(k)) });
+    const won = new Set(splitNames(e[LOG.winners]).map(norm)), w = won.has(k);
+    streak = w ? streak + 1 : 0;
+    longest = Math.max(longest, streak);
+    if (coop.has(gk)) continue;
+    const g = games.get(gk) ?? games.set(gk, { name: game, n: 0, w: 0 }).get(gk);
+    g.n++; g.w += w;
+    for (const n of players) {
+      if (norm(n) === k) continue;
+      const r = rivals.get(norm(n)) ?? rivals.set(norm(n), { name: n, n: 0, w: 0, l: 0 }).get(norm(n)), t = won.has(norm(n));
+      r.n++; r.w += w && !t; r.l += t && !w;
+    }
+  }
+  return {
+    streak, longest,
+    crown: [...games.values()].filter(g => g.n >= 3 && g.w).sort((a, b) => b.w / b.n - a.w / a.n || b.n - a.n || byName(a.name, b.name))[0] ?? null,
+    rivals: [...rivals.values()].sort((a, b) => b.n - a.n || byName(a.name, b.name)),
+    records: [...mine].map(([gk, r]) => ({ ...r, house: r.v >= house.get(gk) })).sort((a, b) => b.house - a.house || byName(a.game, b.game)),
+  };
+}
+
 // Профиль игрока — всё из журнала и оценок: партии и победы, по типам игр, частые игры, лучшие оценки, последние партии
 function showPlayer(name) {
   const k = norm(name), mine = db.log.filter(e => splitNames(e[LOG.players]).some(n => norm(n) === k));
@@ -1431,6 +1466,7 @@ function showPlayer(name) {
     `<tr><td>${esc(x.name)}</td><td>${x.n}</td><td>${x.w}</td><td>${pct(x.w, x.n)}</td></tr>`).join('')}</tbody></table></div>`;
   const rated = db.ratings.filter(r => norm(r[RATE.player]) === k && num(r[RATE.value]) && playedBy(r[RATE.game], name))
     .sort((a, b) => num(b[RATE.value]) - num(a[RATE.value]) || byName(a[RATE.game], b[RATE.game])).slice(0, 5);
+  const x = playerExtras(name);
   const recent = mine.map((e, i) => ({ e, i, d: parseDate(e[LOG.date]) })).sort((a, b) => (b.d ?? 0) - (a.d ?? 0) || b.i - a.i).slice(0, 5);
   const d = $('#dialog');
   d.innerHTML = `<div class="dialog-body">
@@ -1439,6 +1475,12 @@ function showPlayer(name) {
     ${mine.length ? `
     ${kinds.size ? `<div class="field"><span>По типам игр</span>${table(['Тип', 'Партий', 'Побед', '%'], rows(kinds))}</div>` : ''}
     <div class="field"><span>Чаще всего играет</span>${table(['Игра', 'Партий', 'Побед', '%'], rows(games).slice(0, 5))}</div>
+    <div class="field"><span>Серии побед</span><div>Сейчас: <b>${x.streak}</b> · самая длинная: <b>${x.longest}</b></div></div>
+    <div class="field"><span>Коронная игра</span>${x.crown ? `<div><b>${esc(x.crown.name)}</b> — ${pct(x.crown.w, x.crown.n)} побед (${x.crown.w} из ${x.crown.n})</div>` : '<div class="muted">Появится после победы в игре, сыгранной от 3 раз (кооперативы не в счёт)</div>'}</div>
+    ${x.rivals.length ? `<div class="field"><span>Соперники (без кооперативов)</span><div class="table-wrap"><table><thead><tr><th>С кем</th><th>Партий</th><th title="Партии, где выиграл только один из двоих">Счёт</th></tr></thead><tbody>${x.rivals.slice(0, 5).map(r =>
+      `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.w} : ${r.l}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    ${x.records.length ? `<div class="field"><span>Личные рекорды по очкам</span><div class="table-wrap"><table><thead><tr><th>Игра</th><th>Очки</th><th></th></tr></thead><tbody>${x.records.map(r =>
+      `<tr><td>${esc(r.game)}</td><td class="pts">${esc(r.v)}</td><td>${r.house ? `<span class="winner">${ICON.trophy}рекорд дома</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     <div class="field"><span>Лучшие оценки</span>${rated.length ? `<div class="ratings">${rated.map(r => `<div class="rate-row"><span>${esc(String(r[RATE.game]).trim())}</span><span class="stars-text">${'★'.repeat(num(r[RATE.value]))}</span></div>`).join('')}</div>` : '<div class="muted">Оценок пока нет</div>'}</div>
     <div class="field"><span>Последние партии</span><ul class="log">${recent.map(({ e }) => { const s = parseScores(e[LOG.scores]).get(k);
       return `<li><div class="log-date">${esc(e[LOG.date])}</div><div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${won(e) ? `<span class="winner">${ICON.trophy}победа</span>` : 'без победы'}${s != null ? ` · очки <span class="pts">${esc(s)}</span>` : ''}</div></div></li>`; }).join('')}</ul></div>`
