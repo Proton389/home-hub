@@ -216,12 +216,17 @@ assert.deepEqual(t.get().sleeves, [{ Название: 'Mayday', Размер: '
 assert.deepEqual(t.post({ key: 'sleeves', rows: [] }), { ok: true });
 assert.deepEqual(t.get().sleeves, []);
 
-// вишлист: тот же путь, что у протекторов — лист создаётся первой записью
+// вишлист: лист создаётся первой записью; голоса — только через wishVote, без пароля, до 10
 t = setup();
 assert.deepEqual(t.get().wishlist, []);
-assert.deepEqual(t.post({ key: 'wishlist', rows: [{ Название: 'Ark Nova', Ссылка: '', Голоса: 'Мэри, Инна' }] }), { ok: true });
-assert.deepEqual(t.sheet('Вишлист').v, [['Название', 'Ссылка', 'Голоса'], ['Ark Nova', '', 'Мэри, Инна']]);
-assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: 'Мэри, Инна' }]);
+const wish = [{ Название: 'Ark Nova', Ссылка: '', Голоса: 7 }];
+assert.deepEqual(t.post({ key: 'wishlist', rows: wish }), { ok: true });
+assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: '' }]);
+for (let n = 1; n <= 12; n++) assert.deepEqual(t.post({ op: 'wishVote', name: 'Ark Nova', password: '' }), { ok: true, votes: Math.min(n, 10) });
+assert.ok(t.post({ op: 'wishVote', name: 'Нет такой', password: '' }).error);
+assert.deepEqual(t.post({ key: 'wishlist', rows: wish, password: '' }), { error: 'password' });
+assert.deepEqual(t.post({ key: 'wishlist', rows: [...wish, { Название: 'Root', Ссылка: '', Голоса: '' }] }), { ok: true });
+assert.deepEqual(t.get().wishlist.map(w => w.Голоса), ['10', '']);
 
 // обнуление = очистка журнала; оценки остаются
 t = setup();

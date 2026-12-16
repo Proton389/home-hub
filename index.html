@@ -386,7 +386,7 @@ const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревнова�
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
-const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса' };  // лист «Вишлист» — что хотим купить; голоса — имена игроков через запятую
+const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -522,6 +522,7 @@ async function requirePassword() {
 
 // shortcut: игроки и предзаказы сохраняются листом целиком, последняя запись побеждает; если два устройства правят один лист в одну секунду, одна правка потеряется. Станет мешать — перейти на команды по строкам, как с партиями.
 // сохранения идут строго по очереди: иначе при быстрых кликах старый запрос может дойти позже нового и затереть его
+const OPEN_OPS = ['comment', 'wishVote'];  // эти действия доступны без пароля
 let saveQueue = Promise.resolve(), pending = 0, edits = 0;
 const save = (key, msg) => send(() => ({ key, rows: db[key] }), msg);
 function send(body, msg) {  // body() собирает запрос в момент отправки, чтобы ушли самые свежие данные
@@ -532,7 +533,7 @@ function send(body, msg) {  // body() собирает запрос в моме�
 async function sendSave(body, msg = 'Сохранено') {
   let wrong = false;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (!getPw() && body().op !== 'comment') {  // комментарий к партии добавляется без пароля
+    if (!getPw() && !OPEN_OPS.includes(body().op)) {
       const pw = await askPassword(wrong);
       if (!pw) { toast('Не сохранено: нужен пароль', true); return false; }
       setPw(pw);
@@ -541,6 +542,7 @@ async function sendSave(body, msg = 'Сохранено') {
       // text/plain — чтобы браузер не слал предварительный запрос, который Apps Script не умеет принимать
       const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body(), password: getPw() }) });
       const res = await r.json();
+      if (res.error === 'password' && OPEN_OPS.includes(body().op)) throw new Error('скрипт в таблице устарел — вставьте новый apps-script.gs и разверните «Новую версию»');
       if (res.error === 'password') { setPw(''); wrong = true; continue; }
       if (res.error) throw new Error(res.error);
       toast(msg);
@@ -1653,10 +1655,9 @@ function receivePreorder(p) {
 
 /* ---------- Вишлист ---------- */
 
-// Игры, которые хотим купить. Голос — имя игрока в столбце «Голоса»; чем больше голосов, тем выше игра.
+// Игры, которые хотим купить. Голос — +1 в столбце «Голоса» (до 10, без пароля); чем больше голосов, тем выше игра.
 function renderWishlist(el) {
-  const names = db.players.map(p => String(p[PL.name]).trim()).filter(Boolean);
-  const items = db.wishlist.map((w, i) => ({ w, i, v: splitNames(w[WISH.votes]) })).sort((a, b) => b.v.length - a.v.length || byName(a.w[WISH.name], b.w[WISH.name]));
+  const items = db.wishlist.map((w, i) => ({ w, i, v: Math.min(10, parseInt(w[WISH.votes]) || 0) })).sort((a, b) => b.v - a.v || byName(a.w[WISH.name], b.w[WISH.name]));
   const safeUrl = u => /^https?:\/\//i.test(String(u).trim()) ? String(u).trim() : '';
   el.innerHTML = `
     <form class="card add-row" id="add-wish">
@@ -1670,8 +1671,7 @@ function renderWishlist(el) {
         <span><button class="btn sm" data-got="${i}" title="Игра куплена — добавить в коллекцию">✓ Куплена</button>
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
-        <div class="chips" role="group" aria-label="Голоса">${names.map(n => `<button type="button" class="chip" data-vote="${i}" data-name="${esc(n)}" aria-pressed="${v.some(x => norm(x) === norm(n))}">${esc(n)}</button>`).join('')}</div>
-        <div class="muted">${v.length} ${plural(v.length, 'голос', 'голоса', 'голосов')}</div></div>`;
+        <div class="counter" style="justify-content:flex-start"><b>${v}</b><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
     e.preventDefault();
@@ -1684,9 +1684,11 @@ function renderWishlist(el) {
   $('#wish-list').onclick = e => {
     const vote = e.target.closest('[data-vote]'), got = e.target.closest('[data-got]'), pre = e.target.closest('[data-pre]'), del = e.target.closest('[data-del]');
     if (vote) {
-      const w = db.wishlist[vote.dataset.vote], n = vote.dataset.name, v = splitNames(w[WISH.votes]);
-      w[WISH.votes] = (v.some(x => norm(x) === norm(n)) ? v.filter(x => norm(x) !== norm(n)) : [...v, n]).join(', ');
-      save('wishlist');
+      const w = db.wishlist[vote.dataset.vote], before = w[WISH.votes];
+      w[WISH.votes] = Math.min(10, (parseInt(before) || 0) + 1);
+      send(() => ({ op: 'wishVote', name: String(w[WISH.name]) }), 'Голос учтён').then(res => {
+        if (!res) { w[WISH.votes] = before; render(); }
+      });
       render();
     } else if (got) receiveWish(db.wishlist[got.dataset.got]);
     else if (pre) preorderWish(db.wishlist[pre.dataset.pre]);
@@ -2002,7 +2004,7 @@ const TOUR = [
   { hash: '#/games/stats', el: '.charts', title: 'Статистика', text: 'Победы игроков, самые частые и лучшие по оценкам игры. Ниже — журнал всех партий и таблица игроков: карандашом рядом с именем игрока можно его переименовать.' },
   { hash: '#/games/preorders', el: ['.pre-list', '#add-pre'], title: 'Предзаказы', text: 'Когда ждать новые игры. Пришла коробка — нажмите «✓ Получен», и игра сразу попадёт в коллекцию.' },
   { hash: '#/games/sleeves', el: '#add-sleeve', title: 'Протекторы', text: 'Сколько протекторов есть дома и на какие игры их хватит целиком. Упаковали игру — нажмите её в списке, и протекторы спишутся из запаса.' },
-  { hash: '#/wishlist/list', el: '#add-wish', title: 'Вишлист', text: 'Игры, которые хочется купить. Отмечайте своё имя у тех, что нравятся: самые желанные поднимаются выше. Купили — «✓ Куплена», и игра перейдёт в коллекцию.' },
+  { hash: '#/wishlist/list', el: '#add-wish', title: 'Вишлист', text: 'Игры, которые хочется купить. Жмите «+» у тех, что нравятся (до 10, без пароля): самые желанные поднимаются выше. Купили — «✓ Куплена», и игра перейдёт в коллекцию.' },
   { hash: '#/games/links', el: '#view .grid', title: 'Полезное', text: 'Подбор протекторов, музыка для игр и приложения-помощники для отдельных игр.' },
   { el: '#collapse', when: () => matchMedia('(min-width: 821px)').matches, title: 'Боковая панель', text: 'Стрелочкой панель сворачивается до иконок — для игр останется больше места.' },
   { title: 'Готово!', text: 'Смотреть сайт может любой, а менять данные — только с паролем. На телефон сайт можно поставить как приложение: меню браузера → «Установить приложение» или «На экран „Домой“». Подсказки можно открыть снова во вкладке «Полезное».' },

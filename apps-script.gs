@@ -9,7 +9,7 @@ var WRITABLE = ['preorders', 'players', 'sleeves', 'wishlist'];  // эти ли�
 var LOG_SHEET = 'Журнал', LOG_SCORES = 'Очки', LOG_COLS = ['ID', 'Дата', 'Игра', 'Игроки', 'Победители', 'Заметка', LOG_SCORES];
 var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'Оценка'];
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
-var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса'];  // что хотим купить; «Голоса» — имена игроков через запятую
+var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса'];  // что хотим купить; «Голоса» — число от 0 до 10
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -47,6 +47,16 @@ function doPost(e) {
       if (!lv[atc - 1][lv[0].indexOf('Игроки')].split(',').some(function (n) { return norm(n) === norm(req.player); })) return json({ error: 'Комментирует только участник партии' });
       getOrCreate(ss, COMMENTS_SHEET, COMMENT_COLS).appendRow([safe(req.id), safe(req.player.trim()), safe(req.text.trim())]);
       return json({ ok: true });
+    }
+    if (req.op === 'wishVote') {  // +1 игре из вишлиста, до 10; пароль не нужен
+      if (!text(req.name, 1000)) return json({ error: 'неверный запрос' });
+      lock.waitLock(20000);
+      var ws = ss.getSheetByName(WISH_SHEET), wr = ws && findRow(ws, ['Название'], [req.name]);
+      if (!wr) return json({ error: 'Такой игры в вишлисте нет — обновите страницу' });
+      var wv = ws.getDataRange().getDisplayValues(), wc = wv[0].indexOf('Голоса');
+      var votes = Math.min(10, (parseInt(wv[wr - 1][wc], 10) || 0) + 1);
+      ws.getRange(wr, wc + 1).setValue(votes);
+      return json({ ok: true, votes: votes });
     }
     var expected = PropertiesService.getScriptProperties().getProperty('PASSWORD');
     if (!expected || req.password !== expected) return json({ error: 'password' });
@@ -128,6 +138,11 @@ function doPost(e) {
     if (WRITABLE.indexOf(req.key) < 0 || !validRows(req.rows)) return bad;
     lock.waitLock(20000);  // два сохранения одновременно не перемешаются
     var own = { sleeves: [SLEEVES_SHEET, SLEEVE_COLS], wishlist: [WISH_SHEET, WISH_COLS] }[req.key];
+    if (req.key === 'wishlist') {  // голоса меняет только wishVote: у страницы, сохраняющей список, они могли устареть
+      var had = {};
+      readNamed(ss, WISH_SHEET).forEach(function (w) { had[norm(w['Название'])] = w['Голоса']; });
+      req.rows.forEach(function (w) { w['Голоса'] = had[norm(w['Название'])] || ''; });
+    }
     writeSheet(own ? getOrCreate(ss, own[0], own[1]) : sheetById(ss, SHEETS[req.key]), req.rows);
     if (req.key === 'players') syncCounters(ss);  // в присланной таблице могли быть устаревшие счётчики
     return json({ ok: true });
