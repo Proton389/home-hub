@@ -301,6 +301,24 @@ td input:not([type=number]) { min-width: 130px; }
 .when { font-size: 13px; font-weight: 600; color: var(--muted); }
 .when.soon { color: var(--t0); }
 .when.late { color: var(--warn); }
+/* Предзаказы: тикающий обратный отсчёт; журнал: подсветка новой записи и корона победителя; лидер статистики; меню и вкладки */
+.when .tick { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tick b { display: inline-block; font-weight: 700; color: var(--text); animation: tick .6s ease-out; }
+.tick.hot, .tick.hot b { color: var(--accent); }
+@keyframes tick { from { opacity: .3; translate: 0 -3px; } }
+.log li.flash { border-radius: 8px; animation: logflash 3s ease-out; }
+@keyframes logflash { 0% { background: color-mix(in srgb, var(--accent) 28%, transparent); translate: 0 -8px; } 15% { translate: 0 0; } 100% { background: transparent; } }
+.wcrown { font-size: .9em; }
+.crown-game { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #e1a800 14%, transparent); border: 1px solid color-mix(in srgb, #e1a800 45%, transparent); box-shadow: 0 0 14px color-mix(in srgb, #e1a800 22%, transparent); }
+.nav a, .tabs a { transition: color .2s, background-color .2s, box-shadow .3s; }
+.nav a.active, .tabs a.active { position: relative; z-index: 1; }
+.nav a.active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 22%, transparent); animation: navglow 3.6s ease-in-out infinite; }
+@keyframes navglow { 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 36%, transparent); } }
+.tabs a.active { box-shadow: 0 1px 8px color-mix(in srgb, var(--accent) 45%, transparent); }
+#view.anim { animation: viewin .28s ease-out; }
+@keyframes viewin { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .tick b, .log li.flash, .nav a.active { animation: none; } }
+
 #f-more { display: none; height: 42px; }
 @media (max-width: 640px) {
   #f-more { display: inline-flex; flex: 1 0 auto; }  /* фильтры занимали весь экран телефона — сворачиваем их под кнопку */
@@ -640,12 +658,22 @@ async function sendSave(body, msg = 'Сохранено') {
   return false;
 }
 
+// Активный пункт меню или вкладка «переезжает» со старого места на новое
+function slideFrom(el, r) {
+  if (!el || !r || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const n = el.getBoundingClientRect(), dx = r.left - n.left, dy = r.top - n.top;
+  if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.3,.8,.3,1)' });
+}
+
 function route() {
+  const was = { nav: $('#nav a.active')?.getBoundingClientRect(), tabs: $('#tabs a.active')?.getBoundingClientRect(), branch };
   const [, b, t] = location.hash.split('/');
   branch = BRANCHES.find(x => x.id === b) || BRANCHES[0];
   tab = branch.tabs.find(x => x.id === t) || branch.tabs[0];
   $('#nav').innerHTML = BRANCHES.map(x => `<a href="#/${x.id}" title="${esc(x.title)}" class="${x === branch ? 'active' : ''}" ${x === branch ? 'aria-current="page"' : ''}>${x.icon}<span>${esc(x.title)}</span></a>`).join('');
   $('#tabs').innerHTML = branch.tabs.map(x => `<a href="#/${branch.id}/${x.id}" class="${x === tab ? 'active' : ''}" ${x === tab ? 'aria-current="page"' : ''}>${esc(x.title)}</a>`).join('');
+  slideFrom($('#nav a.active'), was.nav);
+  if (was.branch === branch) slideFrom($('#tabs a.active'), was.tabs);
   $('#tabs').hidden = branch.tabs.length < 2;  // одна вкладка — переключать нечего
   document.title = `${tab.title} · ${branch.title}`;
   render();
@@ -660,7 +688,10 @@ function render() {
   tab.render($('#view'));
   const key = `${branch.id}/${tab.id}`, fresh = key !== animKey, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   animKey = key;
-  $('#view').classList.toggle('anim', fresh && !calm);
+  const v = $('#view');
+  v.classList.remove('anim');
+  void v.offsetWidth;  // перезапуск анимации появления
+  v.classList.toggle('anim', fresh && !calm);
   if (fresh && !calm) countUp($('#view'));
 }
 let animKey;
@@ -797,9 +828,12 @@ function showLogForm(gameName = '', entry = null) {  // entry — запись �
   if (!d.open) d.showModal();
 }
 
+let flashEntry;  // только что записанная или исправленная партия — в журнале коротко подсвечивается
+const flash = e => { flashEntry = e; setTimeout(() => { if (flashEntry === e) flashEntry = null; }, 4000); };
 async function recordPlay(game, date, players, winners, note, scores) {
   const entry = { [LOG.id]: '', [LOG.date]: date, [LOG.game]: game, [LOG.players]: players.join(', '), [LOG.winners]: winners.join(', '), [LOG.note]: note, [LOG.scores]: scoreText(players, scores) };
   db.log.push(entry);
+  flash(entry);
   for (const n of players) if (!db.players.some(p => norm(p[PL.name]) === norm(n))) db.players.push({ [PL.name]: n, [PL.games]: 0, [PL.wins]: 0 });
   render();
   const res = await send(() => ({ op: 'log', date, game, players, winners, note, scores }), `Записано: ${game}`);
@@ -810,6 +844,7 @@ async function recordPlay(game, date, players, winners, note, scores) {
 
 async function editPlay(entry, game, date, players, winners, note, scores) {
   const before = { ...entry };
+  flash(entry);
   Object.assign(entry, { [LOG.date]: date, [LOG.game]: game, [LOG.players]: players.join(', '), [LOG.winners]: winners.join(', '), [LOG.note]: note, [LOG.scores]: scoreText(players, scores) });
   for (const n of players) if (!db.players.some(p => norm(p[PL.name]) === norm(n))) db.players.push({ [PL.name]: n, [PL.games]: 0, [PL.wins]: 0 });
   render();
@@ -1463,9 +1498,9 @@ function renderLog() {
   const shown = statsUI.log ? entries : entries.slice(0, 10);
   box.innerHTML = entries.length ? `<ul class="log">${shown.map(({ e, i }) => {
       const won = new Set(splitNames(e[LOG.winners]).map(norm)), pts = parseScores(e[LOG.scores]);
-      const who = splitNames(e[LOG.players]).map(n => (won.has(norm(n)) ? `<span class="winner" title="Победитель">${ICON.trophy}${esc(n)}</span>` : esc(n)) +
+      const who = splitNames(e[LOG.players]).map(n => (won.has(norm(n)) ? `<span class="winner" title="Победитель"><span class="wcrown">👑</span>${esc(n)}</span>` : esc(n)) +
         (pts.has(norm(n)) ? ` <span class="pts" title="Очки">${esc(pts.get(norm(n)))}</span>` : '')).join(', ');
-      return `<li><div class="log-date">${esc(e[LOG.date])}</div>
+      return `<li${e === flashEntry ? ' class="flash"' : ''}><div class="log-date">${esc(e[LOG.date])}</div>
         <div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${who}${won.size ? '' : ' · победила игра'}</div>${String(e[LOG.note] ?? '').trim() ? `<div class="log-note">${esc(e[LOG.note])}</div>` : ''}${photosBlock(e)}${commentsBlock(e)}</div>
         <div class="actions"><button class="btn icon ghost sm" data-edit-log="${i}" title="Изменить запись" aria-label="Изменить запись">${ICON.edit}</button><button class="btn icon ghost sm" data-unlog="${i}" title="Удалить запись" aria-label="Удалить запись">${ICON.trash}</button></div></li>`;
     }).join('')}</ul>${entries.length > 10 ? `<button class="btn ghost sm" id="log-more">${statsUI.log ? 'Свернуть' : `Показать все (${entries.length})`}</button>` : ''}`
@@ -1679,7 +1714,12 @@ function pieCard(title, items, unit, tools = '') {  // tools — элемент�
     <ul class="legend">${legend.join('')}</ul></div></section>`;
 }
 
+// Лидер по победам (не меньше двух); при равенстве корона у каждого
+const leaders = () => { const ps = allPlayers(), top = Math.max(0, ...ps.map(p => p.wins)); return new Set(top >= 2 ? ps.filter(p => p.wins === top).map(p => norm(p.name)) : []); };
+const leaderCrown = '<span class="crown" title="Лидер по победам">👑</span> ';
+
 function renderPlayers() {
+  const lead = leaders();
   const box = $('#players'), fav = favourites();
   const rows = allPlayers().sort((a, b) => b.wins - a.wins || b.plays - a.plays || byName(a.name, b.name));
   box.innerHTML = rows.length ? `<div class="table-wrap"><table>
@@ -1687,7 +1727,7 @@ function renderPlayers() {
     <tbody>${rows.map(p => {
       const rate = p.plays ? Math.round(p.wins / p.plays * 100) : null, i = db.players.findIndex(x => norm(x[PL.name]) === norm(p.name));
       const del = p.plays || i < 0 ? 'disabled title="У игрока есть партии в журнале — удалить нельзя"' : `data-del="${i}" title="Удалить игрока"`;
-      return `<tr><td class="pname"><button class="game-title" data-profile="${esc(p.name)}" title="Профиль игрока">${esc(p.name)}</button><button class="btn icon ghost sm rename" data-rename="${esc(p.name)}" title="Переименовать" aria-label="Переименовать ${esc(p.name)}">${ICON.edit}</button></td><td>${p.plays}</td><td>${p.wins}</td>
+      return `<tr><td class="pname">${lead.has(norm(p.name)) ? leaderCrown : ''}<button class="game-title" data-profile="${esc(p.name)}" title="Профиль игрока">${esc(p.name)}</button><button class="btn icon ghost sm rename" data-rename="${esc(p.name)}" title="Переименовать" aria-label="Переименовать ${esc(p.name)}">${ICON.edit}</button></td><td>${p.plays}</td><td>${p.wins}</td>
         <td><div class="rate"><i><b style="width:${rate ?? 0}%"></b></i>${rate == null ? '—' : rate + '%'}</div></td>
         <td class="muted">${esc(fav.get(norm(p.name))?.game ?? '—')}</td>
         <td><div class="actions"><button class="btn icon ghost sm" ${del} aria-label="Удалить игрока">${ICON.trash}</button></div></td></tr>`;
@@ -1760,13 +1800,13 @@ function showPlayer(name) {
   const recent = mine.map((e, i) => ({ e, i, d: parseDate(e[LOG.date]) })).sort((a, b) => (b.d ?? 0) - (a.d ?? 0) || b.i - a.i).slice(0, 5);
   const d = $('#dialog');
   d.innerHTML = `<div class="dialog-body">
-    <div class="game-top"><h3 class="info-title">${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
+    <div class="game-top"><h3 class="info-title">${leaders().has(k) ? leaderCrown : ''}${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
     <div class="tiles profile">${tile(mine.length, plural(mine.length, 'партия', 'партии', 'партий'))}${tile(wins, plural(wins, 'победа', 'победы', 'побед'))}${tile(pct(wins, mine.length), 'доля побед')}${tile(last ? fmtDate(last) : '—', 'последняя партия', 'text')}</div>
     ${mine.length ? `
     ${kinds.size ? `<div class="field"><span>По типам игр</span>${table(['Тип', 'Партий', 'Побед', '%'], rows(kinds))}</div>` : ''}
     <div class="field"><span>Чаще всего играет</span>${table(['Игра', 'Партий', 'Побед', '%'], rows(games).slice(0, 5))}</div>
     <div class="field"><span>Серии побед</span><div>Сейчас: <b>${x.streak}</b> · самая длинная: <b>${x.longest}</b></div></div>
-    <div class="field"><span>Коронная игра</span>${x.crown ? `<div><b>${esc(x.crown.name)}</b> — ${pct(x.crown.w, x.crown.n)} побед (${x.crown.w} из ${x.crown.n})</div>` : '<div class="muted">Появится после победы в игре, сыгранной от 3 раз (кооперативы не в счёт)</div>'}</div>
+    <div class="field"><span>Коронная игра</span>${x.crown ? `<div class="crown-game"><span class="crown">👑</span><span><b>${esc(x.crown.name)}</b> — ${pct(x.crown.w, x.crown.n)} побед (${x.crown.w} из ${x.crown.n})</span></div>` : '<div class="muted">Появится после победы в игре, сыгранной от 3 раз (кооперативы не в счёт)</div>'}</div>
     ${x.rivals.length ? `<div class="field"><span>Соперники (без кооперативов)</span><div class="table-wrap"><table><thead><tr><th>С кем</th><th>Партий</th><th title="Партии, где выиграл только один из двоих">Счёт</th></tr></thead><tbody>${x.rivals.slice(0, 5).map(r =>
       `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.w} : ${r.l}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     ${x.records.length ? `<div class="field"><span>Личные рекорды по очкам</span><div class="table-wrap"><table><thead><tr><th>Игра</th><th>Очки</th><th></th></tr></thead><tbody>${x.records.map(r =>
@@ -1841,6 +1881,18 @@ function parseDate(s) {  // "01.12.2026", "01/12/2026" или "2026-12-01" → D
 const toISO = d => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : '';
 const fromISO = s => { const [y, m, d] = String(s).split('-'); return y && m && d ? `${d}.${m}.${y}` : ''; };
 
+const tickHtml = d => d && d > Date.now() ? `<small class="tick" aria-hidden="true" data-t="${+d}"></small>` : '';
+function tickAll() {  // раз в секунду: «12 д 05:32:11» до полуночи дня прихода; меньше суток — цвет акцента
+  document.querySelectorAll('.tick').forEach(el => {
+    const ms = +el.dataset.t - Date.now();
+    if (ms <= 0) return el.remove();
+    const s = Math.floor(ms / 1000);
+    el.classList.toggle('hot', ms < 864e5);
+    el.innerHTML = `${Math.floor(s / 86400)} д ${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:<b>${pad(s % 60)}</b>`;
+  });
+}
+setInterval(tickAll, 1000);
+
 function until(d) {
   if (!d) return ['дата не указана', ''];
   const t = new Date(); t.setHours(0, 0, 0, 0);
@@ -1882,12 +1934,13 @@ function renderPreorders(el) {
         return `<div class="pre-row">
           <input class="pre-name" data-i="${i}" value="${esc(p[PRE.name])}" aria-label="Название">
           <input class="pre-date" type="date" data-i="${i}" value="${toISO(d)}" aria-label="Дата прихода">
-          <span class="when ${cls}">${text}</span>
+          <span class="when ${cls}">${text}${tickHtml(d)}</span>
           <button class="btn sm" data-got="${i}" title="Игра пришла — добавить в коллекцию">✓ Получен</button>
           <button class="btn icon ghost" data-del="${i}" title="Удалить предзаказ" aria-label="Удалить предзаказ">${ICON.trash}</button>
         </div>`;
       }).join('')}</div></section>`).join('')}</div>`;
 
+  tickAll();
   $('#add-pre').onsubmit = e => {
     e.preventDefault();
     const f = e.target;
@@ -1902,8 +1955,9 @@ function renderPreorders(el) {
     if (!p) return;
     if (t.type === 'date') {
       p[PRE.date] = fromISO(t.value);
-      const [text, cls] = until(parseDate(p[PRE.date]));
-      t.nextElementSibling.textContent = text;
+      const nd = parseDate(p[PRE.date]), [text, cls] = until(nd);
+      t.nextElementSibling.innerHTML = text + tickHtml(nd);
+      tickAll();
       t.nextElementSibling.className = 'when ' + cls;
       regroup = true;
     } else p[PRE.name] = t.value;
