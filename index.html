@@ -1319,7 +1319,7 @@ function gonf(kind, tier, hint, glyph) {
 function sleevesBanner() {
   const bare = db.games.filter(g => String(g[COL.cards] ?? '').trim()), isS = g => num(g[COL.sleeves]) === 1, firsts = db.games.filter(isFirst);
   const done = bare.filter(isS).length, tier = bare.length && done === bare.length ? 'gold' : firsts.length && firsts.every(isS) ? 'silver' : db.games.some(isS) ? 'bronze' : '';
-  const hint = { gold: 'Золотой гонфалон: все игры с картами в протекторах', silver: 'Серебряный гонфалон: все игры «в первую очередь» в протекторах', bronze: 'Бронзовый гонфалон: часть игр уже в протекторах' }[tier] + ` (${done} из ${bare.length})`;
+  const hint = { gold: 'Золото: все игры с картами в протекторах', silver: 'Серебро: все игры «в первую очередь» в протекторах', bronze: 'Бронза: часть игр уже в протекторах' }[tier] + ` (${done} из ${bare.length})`;
   return tier ? gonf('s', tier, hint) : '';
 }
 // Покраска миниатюр: gold — все покрашены, silver — «новых» не осталось (все хотя бы в грунте), bronze — хоть одна покрашена.
@@ -1327,15 +1327,15 @@ function paintBanner() {
   const n = (m, k) => parseInt(m[k]) || 0, q = m => parseInt(m[MINI.count]) || 1, sum = f => db.minis.reduce((t, m) => t + f(m), 0);
   const all = sum(q), painted = sum(m => n(m, MINI.painted)), clean = sum(m => Math.max(0, q(m) - n(m, MINI.primed) - n(m, MINI.painted)));
   const tier = !all ? '' : painted === all ? 'gold' : !clean ? 'silver' : painted ? 'bronze' : '';
-  const hint = { gold: 'Золотой гонфалон: все миниатюры покрашены', silver: 'Серебряный гонфалон: «новых» миниатюр не осталось — все в грунте или покрашены', bronze: 'Бронзовый гонфалон: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
+  const hint = { gold: 'Золото: все миниатюры покрашены', silver: 'Серебро: «новых» миниатюр не осталось — все в грунте или покрашены', bronze: 'Бронза: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
   return tier ? gonf('p', tier, hint, GLYPH.brush) : '';
 }
 
 // Остальные знамёна. Доля: золото — все, серебро — от 90%, бронза — от половины.
 const byShare = (n, all) => !all ? '' : n === all ? 'gold' : n / all >= .9 ? 'silver' : n / all >= .5 ? 'bronze' : '';
 const byCount = (n, [b, s, g]) => n >= g ? 'gold' : n >= s ? 'silver' : n >= b ? 'bronze' : '';
-const TIER_NAME = { gold: 'Золотой', silver: 'Серебряный', bronze: 'Бронзовый', ember: 'Горящий' };
-const mkGonf = (kind, glyph, tier, text) => tier ? gonf(kind, tier, `${TIER_NAME[tier]} гонфалон: ${text}`, glyph) : '';
+const TIER_NAME = { gold: 'Золото', silver: 'Серебро', bronze: 'Бронза', ember: 'Огонь' };
+const mkGonf = (kind, glyph, tier, text) => tier ? gonf(kind, tier, `${TIER_NAME[tier]}: ${text}`, glyph) : '';
 const played = () => db.games.filter(g => playsOf(g[COL.name]));
 function shelfBanner() {  // «Полка позора»: бронза — сыграна половина игр, серебро — на полке пусто, золото — сыграно всё
   const all = db.games.length, n = played().length, empty = all && !db.games.some(g => marksOf(g).includes(MARKS[1]));
