@@ -404,6 +404,11 @@ function resetStats() {
   syncCounters(ss);
 }
 
+// Один раз выберите authorizeDrive и нажмите «Выполнить»: Google спросит доступ к Диску (для фото партий). Без этого сайт пишет «Нет доступа».
+function authorizeDrive() {
+  if (!DriveApp.getFoldersByName(PHOTO_FOLDER).hasNext()) DriveApp.createFolder(PHOTO_FOLDER);
+}
+
 // Резервная копия всей таблицы в папку на Google Диске; хранятся последние BACKUP_KEEP копий, старые уходят в корзину.
 // Один раз выберите setupMonthlyBackup и нажмите «Выполнить» — дальше копия делается сама 1-го числа каждого месяца.
 var BACKUP_FOLDER = 'Домашний хаб — резервные копии', BACKUP_KEEP = 12;
