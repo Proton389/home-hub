@@ -174,7 +174,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
-.game.shame, .game.forgot, .game.fresh, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh { position: relative; }
+.game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
 .game.shame::after, .dialog-body.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M100 0L0.0 0.0M100 0L7.6 38.3M100 0L29.3 70.7M100 0L61.7 92.4M100 0L100.0 100.0M70.0 0.0Q76.3 4.7 72.3 11.5M72.3 11.5Q79.9 13.4 78.8 21.2M78.8 21.2Q86.6 20.1 88.5 27.7M88.5 27.7Q95.3 23.7 100.0 30.0M45.0 0.0Q56.6 8.6 49.2 21.0M49.2 21.0Q63.2 24.6 61.1 38.9M61.1 38.9Q75.4 36.8 79.0 50.8M79.0 50.8Q91.4 43.4 100.0 55.0M20.0 0.0Q36.9 12.6 26.1 30.6M26.1 30.6Q46.5 35.7 43.4 56.6M43.4 56.6Q64.3 53.5 69.4 73.9M69.4 73.9Q87.4 63.1 100.0 80.0M0.0 0.0Q21.1 15.7 7.6 38.3M7.6 38.3Q33.1 44.7 29.3 70.7M29.3 70.7Q55.3 66.9 61.7 92.4M61.7 92.4Q84.3 78.9 100.0 100.0' fill='none' stroke='%23a3abb8' stroke-width='.9' opacity='.75'/></svg>") right top / 84px 84px no-repeat,
     radial-gradient(circle, rgba(150,140,125,.5) 0 .8px, transparent 1.3px) 0 0 / 17px 23px,
@@ -186,6 +186,19 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
   background: linear-gradient(225deg, transparent 50%, rgba(110,75,15,.4) 50%) right top / 24px 24px no-repeat,
     radial-gradient(ellipse at 0 100%, rgba(165,115,30,.3), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(165,115,30,.25), transparent 50%);
   box-shadow: inset 0 0 26px rgba(165,115,30,.3); }
+/* Редкость по оценке: «редкая» — золото, «легендарная» — алмаз; рамка перекрашивается, форма (щит, пунктир, пульсация) остаётся */
+.game.rare, .dialog-body.rare { --tier: #e0a82e; --glint: rgba(255,226,130,.45); --dur: 4.5s; }
+.game.diamond, .dialog-body.diamond { --tier: #7fdcff; --glint: rgba(255,255,255,.75); --dur: 3s; }
+.game:is(.rare, .diamond):not(.sleeved, .first) { border-color: var(--tier); box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 35%, transparent); }
+.game:is(.rare, .diamond):not(.sleeved)::before, .dialog-body:is(.rare, .diamond)::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, var(--glint) 50%, transparent 60%) 100% 0 / 250% 100% no-repeat; animation: tier-glint var(--dur) ease-in-out infinite; }
+@keyframes tier-glint { 0%, 45% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+.game.diamond:not(.sleeved, .first) { animation: diamond 3s ease-in-out infinite; }
+@keyframes diamond { 50% { box-shadow: 0 0 14px #b9a0ff88; } }
+.game.sleeved.rare { background: linear-gradient(135deg, #fff1b8, #c8921a 35%, #f3d27a 55%, #a8730f) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
+.game.sleeved.diamond { background: linear-gradient(135deg, #ffffff, #5fd0ff 30%, #d9c6ff 55%, #7fe8ff 80%, #ffffff) 0 0 / 200% 200%; animation: badge-shine 3s ease-in-out infinite; }
+.dialog-body:is(.rare, .diamond):not(.sleeved, .bare, .first) { border: 2px solid var(--tier); border-radius: 17px; padding: 20px; }
+.dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
@@ -193,7 +206,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
 @keyframes glint { 0%, 30%, 100% { translate: -100%; } 12% { translate: 100%; } }
 @keyframes twinkle { 0%, 20%, 100% { scale: 0; rotate: 0deg; } 7% { scale: 1.1; rotate: 45deg; } 13% { scale: 0; rotate: 90deg; } }
-@media (prefers-reduced-motion: reduce) { .sparks { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sparks { display: none; } .game, .dialog-body, .game::before, .dialog-body::before { animation: none !important; } }
 /* Окно «Подробнее»: те же состояния, что и на карточке */
 .shield-badge { position: relative; display: inline-block; width: 28px; height: 34px; margin-right: 10px; vertical-align: -8px; clip-path: url(#shield); background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
 .shield-badge::before { content: ""; position: absolute; inset: 3px; clip-path: url(#shield); background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 80%, #9aa6b8), var(--surface) 45%, color-mix(in srgb, var(--surface) 84%, #8793a6)); }
@@ -222,7 +235,7 @@ html:has(dialog[open]:not(#tour)) { overflow: hidden; }  /* под открыт�
 dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
 .dialog-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .dialog-body .game { background: var(--surface-2); transform: none; }
-.legend { display: grid; grid-template-columns: 36px 1fr; gap: 12px 10px; align-items: center; font-size: 14px; }
+.lg-list { display: grid; grid-template-columns: 36px 1fr; gap: 12px 10px; align-items: center; font-size: 14px; }
 .lg-ico { text-align: center; font-size: 20px; color: var(--muted); }
 .lg-ico .shield-badge { margin: 0; vertical-align: middle; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; }
@@ -1067,10 +1080,22 @@ if (matchMedia('(hover: hover)').matches) {
   document.addEventListener('pointerout', e => { const c = card(e); if (c && !c.contains(e.relatedTarget)) c.style.transform = ''; });
 }
 
+// Редкость по оценке: взвешенная оценка (одиночная пятёрка подтягивается к общей средней) и место среди оценённых игр;
+// верхние 10% — легендарные, следующие до 35% — редкие, самые низкие по оценке и без оценок — обычные
+function tierOf(g) {
+  const rated = db.games.map(x => ratingOf(x[COL.name])).filter(Boolean);
+  const r = ratingOf(g[COL.name]);
+  if (!r) return '';
+  const m = rated.reduce((s, x) => s + x.avg * x.count, 0) / rated.reduce((s, x) => s + x.count, 0);
+  const score = x => (2 * m + x.avg * x.count) / (2 + x.count), mine = score(r), all = rated.map(score);
+  if (mine <= Math.min(...all)) return '';
+  const rank = all.filter(v => v > mine).length;
+  return rank < Math.ceil(.1 * all.length) ? 'diamond' : rank < Math.ceil(.35 * all.length) ? 'rare' : '';
+}
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), fresh: marks.includes(MARKS[0]) };
+  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const sparksHtml = name => `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>`;
@@ -1477,11 +1502,12 @@ function showLegend() {
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
     ['✨', 'Блик и золотые звёздочки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
+    ['💎', 'Золотая и алмазная рамка', 'лучшие по оценкам: золото — редкая игра, алмаз — легендарная (учитываются только игры с оценками)'],
     ['👑', 'Корона в «Подробнее»', 'у игры с наибольшим числом побед (не меньше двух); при равенстве — у каждого'],
     ['🚩', 'Знамёна в шапке', 'бронза, серебро и золото за прогресс: протекторы, покраска миниатюр, полка позора'],
   ];
   d.innerHTML = `<div class="dialog-body"><h3 class="info-title">Что означают значки</h3>
-    <div class="legend">${rows.map(([i, t, x]) => `<div class="lg-ico">${i}</div><div><b>${t}</b> — ${x}</div>`).join('')}</div>
+    <div class="lg-list">${rows.map(([i, t, x]) => `<div class="lg-ico">${i}</div><div><b>${t}</b> — ${x}</div>`).join('')}</div>
     <div class="dialog-actions"><button class="btn ghost" id="close">Закрыть</button></div></div>`;
   $('#close').onclick = () => d.close();
   d.onclick = e => { if (e.target === d) d.close(); };
