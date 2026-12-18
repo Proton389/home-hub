@@ -222,7 +222,7 @@ t = setup();
 assert.deepEqual(t.get().wishlist, []);
 const wish = [{ Название: 'Ark Nova', Ссылка: '', Голоса: 7 }];
 assert.deepEqual(t.post({ key: 'wishlist', rows: wish }), { ok: true });
-assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: '' }]);
+assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: '', Комментарий: '' }]);
 for (let n = 1; n <= 12; n++) assert.deepEqual(t.post({ op: 'wishVote', name: 'Ark Nova', password: '' }), { ok: true, votes: Math.min(n, 10) });
 assert.ok(t.post({ op: 'wishVote', name: 'Нет такой', password: '' }).error);
 assert.deepEqual(t.post({ key: 'wishlist', rows: wish, password: '' }), { error: 'password' });

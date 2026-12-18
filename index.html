@@ -395,7 +395,7 @@ const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревнова�
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
-const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
+const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -1783,6 +1783,7 @@ function renderWishlist(el) {
     <form class="card add-row" id="add-wish">
       <input name="game" placeholder="Название игры" required aria-label="Название игры">
       <input name="link" type="url" placeholder="Ссылка (необязательно)" aria-label="Ссылка" style="flex:1 1 220px">
+      <input name="note" placeholder="Комментарий, например «со всеми допами»" aria-label="Комментарий" style="flex:1 1 220px">
       <button class="btn primary">Добавить в вишлист</button>
     </form>
     <div id="wish-list" class="stack" style="margin-top:18px">${items.map(({ w, i, v }) => {
@@ -1791,13 +1792,14 @@ function renderWishlist(el) {
         <span><button class="btn sm" data-got="${i}" title="Игра куплена — добавить в коллекцию">✓ Куплена</button>
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
+        ${w[WISH.note] ? `<p class="muted" style="margin:0 0 8px">${esc(w[WISH.note])}</p>` : ''}
         <div class="counter" style="justify-content:flex-start"><b>${v}</b><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
     e.preventDefault();
     const f = e.target.elements, name = f.game.value.trim();
     if (db.wishlist.some(w => norm(w[WISH.name]) === norm(name))) return toast('Эта игра уже в вишлисте', true);
-    db.wishlist.push({ [WISH.name]: name, [WISH.link]: f.link.value.trim(), [WISH.votes]: '' });
+    db.wishlist.push({ [WISH.name]: name, [WISH.link]: f.link.value.trim(), [WISH.votes]: '', [WISH.note]: f.note.value.trim() });
     save('wishlist', 'Добавлено в вишлист');
     render();
   };
