@@ -142,7 +142,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .dialog-body .game.sleeved::before { background: var(--surface-2); }
 .game.sleeved > * { position: relative; }
 /* Карты есть, а протекторов нет — пунктир; «в первую очередь» ещё и пульсирует */
-.game.bare { border-style: dashed; }
+.game.bare { border: 2px dashed color-mix(in srgb, var(--muted) 75%, transparent); padding: 17px; }
 .game.first { border-color: var(--accent); animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) { .game.first { animation: none; } }
