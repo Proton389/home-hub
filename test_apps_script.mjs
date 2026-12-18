@@ -55,7 +55,7 @@ function setup({ password = 'secret', props: extra = {} } = {}) {
       getService: () => ({ getUrl: () => drive.serviceUrl ?? 'https://script.google.com/macros/s/DEPLOY/exec' }),
     },
     Utilities: { base64Decode: s => Array.from(Buffer.from(s, 'base64'), b => (b > 127 ? b - 256 : b)), newBlob: (bytes, type, name) => ({ bytes, type, name }), formatDate: d => drive.today ?? d.toISOString().slice(0, 10), getUuid: () => 'aaaa-bbbb-cccc' },
-    UrlFetchApp: { fetch: (url, o) => { drive.tg.push({ url, method: url.split('/').pop(), body: JSON.parse(o.payload) }); return { getContentText: () => '{"ok":true}' }; } },
+    UrlFetchApp: { fetch: (url, o) => { if (drive.pages) { const h = drive.pages[url]; if (h === undefined) throw new Error('нет'); return { getContentText: () => h }; } drive.tg.push({ url, method: url.split('/').pop(), body: JSON.parse(o.payload) }); return { getContentText: () => '{"ok":true}' }; } },
     CacheService: { getScriptCache: () => ({ get: k => drive.cache[k] ?? null, put: (k, v) => { drive.cache[k] = v; } }) },
     HtmlService: { createHtmlOutput: s => ({ s }) },
     Logger: { log: m => drive.logs.push(m) },
@@ -222,12 +222,21 @@ t = setup();
 assert.deepEqual(t.get().wishlist, []);
 const wish = [{ Название: 'Ark Nova', Ссылка: '', Голоса: 7 }];
 assert.deepEqual(t.post({ key: 'wishlist', rows: wish }), { ok: true });
-assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: '', Комментарий: '' }]);
+assert.deepEqual(t.get().wishlist, [{ Название: 'Ark Nova', Ссылка: '', Голоса: '', Комментарий: '', Цена: '', 'Цена обновлена': '' }]);
 for (let n = 1; n <= 12; n++) assert.deepEqual(t.post({ op: 'wishVote', name: 'Ark Nova', password: '' }), { ok: true, votes: Math.min(n, 10) });
 assert.ok(t.post({ op: 'wishVote', name: 'Нет такой', password: '' }).error);
 assert.deepEqual(t.post({ key: 'wishlist', rows: wish, password: '' }), { error: 'password' });
 assert.deepEqual(t.post({ key: 'wishlist', rows: [...wish, { Название: 'Root', Ссылка: '', Голоса: '' }] }), { ok: true });
 assert.deepEqual(t.get().wishlist.map(w => w.Голоса), ['10', '']);
+
+// цены вишлиста: самая низкая со страниц магазинов, недоступный магазин и страница без цены пропускаются, старая цена не теряется
+t = setup();
+t.drive.pages = { 'https://a.ru/x': '"price": "3990"', 'https://b.ru/x': '"price":2990,"priceCurrency"', 'https://c.ru/x': 'нет цены' };
+t.post({ key: 'wishlist', rows: [{ Название: 'Catan', Ссылка: 'https://a.ru/x https://b.ru/x, https://down.ru/x', Голоса: '', Комментарий: '', Цена: '', 'Цена обновлена': '' }, { Название: 'Root', Ссылка: 'https://c.ru/x', Голоса: '', Комментарий: '', Цена: '', 'Цена обновлена': '' }] });
+t.ctx.updateWishPrices();
+assert.deepEqual(t.get().wishlist.map(w => [w.Цена, w['Цена обновлена'] !== '']), [['2990', true], ['', false]]);
+t.post({ key: 'wishlist', rows: t.get().wishlist.map(w => ({ ...w, Цена: '1' })) });  // страница не может затереть цену
+assert.equal(t.get().wishlist[0].Цена, '2990');
 
 // обнуление = очистка журнала; оценки остаются
 t = setup();

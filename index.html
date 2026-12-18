@@ -398,7 +398,7 @@ const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревнова�
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
-const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
+const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена', priced: 'Цена обновлена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', status: 'Статус', file: 'Файл' };  // лист «Миниатюры»
 const MINI_ST = ['Не грунтована', 'Грунтована', 'В работе', 'Покрашена'];  // как в apps-script.gs
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
@@ -1851,11 +1851,11 @@ function renderMinis(el) {
 
 function renderWishlist(el) {
   const items = db.wishlist.map((w, i) => ({ w, i, v: Math.min(10, parseInt(w[WISH.votes]) || 0) })).sort((a, b) => b.v - a.v || byName(a.w[WISH.name], b.w[WISH.name]));
-  const safeUrl = u => /^https?:\/\//i.test(String(u).trim()) ? String(u).trim() : '';
+  const safeUrl = u => { const f = String(u).trim().split(/[\s,;]+/)[0]; return /^https?:\/\//i.test(f) ? f : ''; };  // в «Ссылке» может быть несколько магазинов — заголовок ведёт на первый
   el.innerHTML = `
     <form class="card add-row" id="add-wish">
       <input name="game" placeholder="Название игры" required aria-label="Название игры">
-      <input name="link" type="url" placeholder="Ссылка (необязательно)" aria-label="Ссылка" style="flex:1 1 220px">
+      <input name="link" placeholder="Ссылки на магазины через пробел (необязательно)" aria-label="Ссылки на магазины" style="flex:1 1 220px">
       <input name="note" placeholder="Комментарий, например «со всеми допами»" aria-label="Комментарий" style="flex:1 1 220px">
       <button class="btn primary">Добавить в вишлист</button>
     </form>
@@ -1866,7 +1866,7 @@ function renderWishlist(el) {
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
         <input class="wish-note" data-note="${i}" value="${esc(w[WISH.note] ?? '')}" maxlength="200" placeholder="Комментарий" aria-label="Комментарий" style="width:100%;margin:0 0 8px">
-        <div class="counter" style="justify-content:flex-start"><span class="flame" style="--f:${v / 10}" title="Насколько желанна игра"><b>${v}</b></span><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
+        <div class="counter" style="justify-content:flex-start"><span class="flame" style="--f:${v / 10}" title="Насколько желанна игра"><b>${v}</b></span><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button>${num(w[WISH.price]) > 0 ? `<span class="muted" style="margin-left:auto" title="Самая низкая цена в магазинах из ссылок, обновлено ${esc(w[WISH.priced])}">≈ ${Math.round(num(w[WISH.price])).toLocaleString('ru-RU')} ₽</span>` : ''}</div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
     e.preventDefault();
