@@ -201,14 +201,16 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
-/* Новинка: клапан конверта и красная сургучная печать, которая чуть покачивается */
-.game > .env, .dialog-body > .env { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 30' preserveAspectRatio='none'><path d='M0 0L50 28L100 0' fill='rgba(200,160,100,.14)' stroke='rgba(200,160,100,.7)' stroke-width='1.2' vector-effect='non-scaling-stroke'/></svg>") top / 100% 34px no-repeat; }
-.env i { position: absolute; left: 50%; top: 17px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50% 46% 52% 48%; transform-origin: 50% 50%; animation: seal 4s ease-in-out infinite;
-  background: radial-gradient(circle at 35% 30%, #ff8a7a, #d23a2a 45%, #8f1d14); box-shadow: 0 2px 4px rgba(0,0,0,.4), inset 0 0 0 3px rgba(255,255,255,.12); }
-.env i::after { content: "★"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: rgba(90,10,5,.7); text-shadow: 0 1px 0 rgba(255,255,255,.25); }
-@keyframes seal { 0%, 70%, 100% { rotate: 0deg; } 80% { rotate: -9deg; } 90% { rotate: 7deg; } }
-@media (prefers-reduced-motion: reduce) { .env i { animation: none; } }
+/* Новинка: плёнка закрытой коробки — глянцевые блики, мелкие складки, кромка плёнки и редкий проблеск */
+.game > .film, .dialog-body > .film { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  background: linear-gradient(112deg, transparent 14%, rgba(255,255,255,.2) 21%, transparent 28%, transparent 52%, rgba(255,255,255,.12) 56%, transparent 62%),
+    linear-gradient(160deg, rgba(150,185,220,.12), transparent 40%, rgba(150,185,220,.1)),
+    repeating-linear-gradient(63deg, transparent 0 23px, rgba(255,255,255,.07) 23px 24px, transparent 24px 61px),
+    repeating-linear-gradient(-28deg, transparent 0 37px, rgba(255,255,255,.06) 37px 38px, transparent 38px 83px);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 0 16px rgba(190,220,255,.22); }
+.film::before { content: ""; position: absolute; inset: 0 -60%; translate: -100%; animation: glint 5s ease-in-out infinite;
+  background: linear-gradient(105deg, transparent 44%, rgba(255,255,255,.4) 50%, transparent 56%); }
+@media (prefers-reduced-motion: reduce) { .film::before { animation: none; } }
 .diamond .sparks i { background: radial-gradient(circle, #fff 0 18%, #c6efff 19%, #4fc3ff); }
 .diamond .sparks::before { background: linear-gradient(105deg, transparent 42%, rgba(200,240,255,.45) 50%, transparent 58%); }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
@@ -1108,7 +1110,7 @@ function gameState(g) {
   return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
-const envelopeHtml = '<span class="env"><i></i></span>';  // «Новинка»: клапан конверта и сургучная печать
+const filmHtml = '<span class="film"></span>';  // «Новинка»: плёнка закрытой коробки
 const sparksHtml = name => `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>`;
 // Король игры: больше всего побед (не меньше двух); если таких несколько — корона у каждого
 function kingsNote(name) {
@@ -1125,7 +1127,7 @@ function gameCard(g) {
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
-    ${st.fresh ? envelopeHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
+    ${st.fresh ? filmHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
   </article>`;
 }
 
@@ -1152,7 +1154,7 @@ function showGame(g, from) {
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
     ${gamePhotosStrip(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
-    ${st.fresh ? envelopeHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
+    ${st.fresh ? filmHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
   </div>`;
   $('#close').onclick = () => d.close();
   $('#edit-game').onclick = () => showGameForm(g);
@@ -1512,7 +1514,7 @@ function showLegend() {
     ['◉', 'Пульсирующая рамка', 'карты без протекторов, которые пора упаковать в первую очередь'],
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
-    ['✉️', 'Конверт с печатью', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
+    ['📦', 'Плёнка закрытой коробки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
     ['💎', 'Золотая и алмазная рамка', 'лучшие по оценкам: золото со звёздочками — редкая игра, алмаз со сине-белыми звёздочками — легендарная (учитываются только игры с оценками)'],
     ['👑', 'Корона в «Подробнее»', 'у игры с наибольшим числом побед (не меньше двух); при равенстве — у каждого'],
     ['🚩', 'Знамёна в шапке', 'бронза, серебро и золото за прогресс: протекторы, покраска миниатюр, полка позора'],
