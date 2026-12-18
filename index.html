@@ -394,7 +394,7 @@ const COL = { name: 'Название', min: 'Мин игроков', max: 'Ма
 const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревновательная', Traitor: 'С предателем' };
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
-const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
+const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ', note: 'Заметка' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
@@ -1717,6 +1717,7 @@ function renderPreorders(el) {
           <span class="when ${cls}">${text}</span>
           <button class="btn sm" data-got="${i}" title="Игра пришла — добавить в коллекцию">✓ Получен</button>
           <button class="btn icon ghost" data-del="${i}" title="Удалить предзаказ" aria-label="Удалить предзаказ">${ICON.trash}</button>
+          ${p[PRE.note] ? `<div class="muted" style="grid-column:1/-1;padding:0 12px 6px">${esc(p[PRE.note])}</div>` : ''}
         </div>`;
       }).join('')}</div></section>`).join('')}</div>`;
 
@@ -1770,7 +1771,7 @@ function receivePreorder(p) {
     if (confirm(`«${name}» уже есть в коллекции. Убрать предзаказ?`)) done();
     return;
   }
-  showGameForm(null, { [COL.name]: name }, done);
+  showGameForm(null, { [COL.name]: name, [COL.desc]: p[PRE.note] ?? '' }, done);
 }
 
 /* ---------- Вишлист ---------- */
@@ -1792,7 +1793,7 @@ function renderWishlist(el) {
         <span><button class="btn sm" data-got="${i}" title="Игра куплена — добавить в коллекцию">✓ Куплена</button>
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
-        ${w[WISH.note] ? `<p class="muted" style="margin:0 0 8px">${esc(w[WISH.note])}</p>` : ''}
+        <input class="wish-note" data-note="${i}" value="${esc(w[WISH.note] ?? '')}" maxlength="200" placeholder="Комментарий" aria-label="Комментарий" style="width:100%;margin:0 0 8px">
         <div class="counter" style="justify-content:flex-start"><b>${v}</b><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
@@ -1802,6 +1803,12 @@ function renderWishlist(el) {
     db.wishlist.push({ [WISH.name]: name, [WISH.link]: f.link.value.trim(), [WISH.votes]: '', [WISH.note]: f.note.value.trim() });
     save('wishlist', 'Добавлено в вишлист');
     render();
+  };
+  $('#wish-list').onchange = e => {
+    const w = db.wishlist[e.target.dataset.note];
+    if (!w) return;
+    w[WISH.note] = e.target.value.trim();
+    save('wishlist', 'Комментарий сохранён');
   };
   $('#wish-list').onclick = e => {
     const vote = e.target.closest('[data-vote]'), got = e.target.closest('[data-got]'), pre = e.target.closest('[data-pre]'), del = e.target.closest('[data-del]');
@@ -1848,7 +1855,7 @@ function preorderWish(w) {
     d.close();
     const p = same();
     if (p) p[PRE.date] = date;
-    else db.preorders.push({ [PRE.name]: name, [PRE.date]: date });
+    else db.preorders.push({ [PRE.name]: name, [PRE.date]: date, [PRE.note]: w[WISH.note] ?? '' });
     if (await save('preorders', `«${name}» в предзаказах`)) removeWish(name, `«${name}» в предзаказах`);
     else { db.preorders = JSON.parse(before); render(); }
   };
@@ -1866,7 +1873,7 @@ function receiveWish(w) {
     if (confirm(`«${name}» уже есть в коллекции. Убрать из вишлиста?`)) done();
     return;
   }
-  showGameForm(null, { [COL.name]: name }, done);
+  showGameForm(null, { [COL.name]: name, [COL.desc]: w[WISH.note] ?? '' }, done);  // комментарий — в «Описание»
 }
 
 /* ---------- Протекторы ---------- */
