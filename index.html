@@ -176,6 +176,11 @@ dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
 .viewer-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .viewer-tabs .chip { --c: var(--accent); white-space: nowrap; }
 .viewer > .empty { flex: 1; }
+.gal-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #000; }
+.gal-track img { flex: none; width: 100%; height: 100%; object-fit: contain; scroll-snap-align: center; }
+.gal-arrow { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 64px; border: 0; border-radius: 10px; background: rgba(0,0,0,.45); color: #fff; font-size: 28px; cursor: pointer; }
+.gal-arrow.prev { left: 8px; } .gal-arrow.next { right: 8px; }
+@media (hover: none) { .gal-arrow { display: none; } }  /* на телефоне листают свайпом */
 .viewer-search { flex: none; display: flex; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
 .viewer-hits { flex: 1; overflow: auto; padding: 12px; }
 .viewer-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -294,6 +299,7 @@ td input:not([type=number]) { min-width: 130px; }
 .log-comment { font-size: 14px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
 .log-add { margin-top: 4px; padding: 2px 6px; }
 .log-photos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.photo-thumb { padding: 0; border: 0; background: none; cursor: pointer; }
 .log-photos img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 .comment-form { display: grid; gap: 6px; margin-top: 6px; }
 .comment-form textarea { resize: vertical; }
@@ -367,6 +373,7 @@ html.tv .collapse { width: 34px; height: 34px; right: -17px; }
 </div>
 <dialog id="dialog"></dialog>
 <dialog id="viewer" class="viewer"></dialog>
+<dialog id="gallery" class="viewer"></dialog>
 <dialog id="tour" aria-label="Знакомство с сайтом"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -467,7 +474,7 @@ async function loadData() { db = await fetchData(); }
 
 // Свежие данные из таблицы. Применяются, только когда пользователь ничего не вводит и окна закрыты;
 // если за время загрузки что-то сохранили — загруженное уже устарело, грузим ещё раз.
-const busy = () => pending || $('#dialog').open || $('#viewer').open || $('#tour').open || document.activeElement?.matches('input, textarea, select');
+const busy = () => pending || $('#dialog').open || $('#viewer').open || $('#gallery').open || $('#tour').open || document.activeElement?.matches('input, textarea, select');
 async function refresh() {
   const at = edits, data = await fetchData();
   const apply = () => {
@@ -1293,6 +1300,8 @@ function renderLog() {
   box.onclick = e => {
     const ed = e.target.closest('[data-edit-log]');
     if (ed) return showLogForm('', db.log[ed.dataset.editLog]);
+    const g = e.target.closest('[data-gallery]');
+    if (g) return openGallery(g.dataset.gallery, +g.dataset.i);
     const b = e.target.closest('[data-unlog]');
     if (b) deletePlay(db.log[b.dataset.unlog]);
     const c = e.target.closest('[data-comment]');
@@ -1348,9 +1357,53 @@ function photosBlock(e) {
   const id = String(e[LOG.id] ?? '');
   if (!id) return '';
   const list = db.photos.filter(p => String(p[PHOTO.id]) === id);
-  return `<div class="log-photos">${list.map(p => `<a href="${photoUrl(p[PHOTO.file], 1600)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(p[PHOTO.file], 200)}" alt="Фото партии"></a>`).join('')}</div>` +
+  return `<div class="log-photos">${list.map((p, k) => `<button class="photo-thumb" data-gallery="${esc(id)}" data-i="${k}" aria-label="Фото ${k + 1} из ${list.length}"><img loading="lazy" src="${photoUrl(p[PHOTO.file], 200)}" alt=""></button>`).join('')}</div>` +
     (list.length < PHOTO_MAX ? `<label class="btn ghost sm log-add">+ фото<input type="file" accept="image/*" multiple hidden data-photo="${esc(id)}"></label>` : '');
 }
+// Просмотр фото партии: горизонтальная прокрутка с «прилипанием» (на телефоне — свайп), стрелки и ←/→ на компьютере
+const galleryPhotos = () => db.photos.filter(p => String(p[PHOTO.id]) === $('#gallery').dataset.id);
+const galleryAt = () => { const t = $('#gallery .gal-track'); return t ? Math.round(t.scrollLeft / t.clientWidth) : 0; };
+function openGallery(id, i = 0) {
+  const g = $('#gallery');
+  g.dataset.id = id;
+  drawGallery(i);
+  if (!g.open) g.showModal();
+  const t = g.querySelector('.gal-track');
+  t.scrollLeft = i * t.clientWidth;  // после showModal — до него у блока нет ширины
+  showGalleryNo();
+}
+function drawGallery(i) {
+  const g = $('#gallery'), list = galleryPhotos();
+  if (!list.length) return g.close();
+  g.innerHTML = `<div class="viewer-head"><h3 id="gal-no" role="status"></h3>
+    <button class="btn icon ghost" id="gal-del" title="Удалить фото" aria-label="Удалить фото">${ICON.trash}</button>
+    <button class="btn icon ghost" id="gal-close" aria-label="Закрыть">✕</button></div>
+    <div class="gal-track" tabindex="0">${list.map((p, k) => `<img ${Math.abs(k - i) > 1 ? 'loading="lazy" ' : ''}src="${photoUrl(p[PHOTO.file], 1600)}" alt="Фото ${k + 1} из ${list.length}">`).join('')}</div>
+    ${list.length > 1 ? '<button class="gal-arrow prev" data-step="-1" aria-label="Назад">‹</button><button class="gal-arrow next" data-step="1" aria-label="Вперёд">›</button>' : ''}`;
+  const t = g.querySelector('.gal-track');
+  t.scrollLeft = i * t.clientWidth;
+  t.onscroll = showGalleryNo;
+  showGalleryNo();
+}
+function showGalleryNo() { const n = $('#gal-no'); if (n) n.textContent = `Фото ${galleryAt() + 1} из ${galleryPhotos().length}`; }
+$('#gallery').addEventListener('click', async e => {
+  const t = $('#gallery .gal-track');
+  if (e.target.closest('#gal-close') || e.target === $('#gallery')) return $('#gallery').close();  // клик по фону — тоже закрыть
+  const st = e.target.closest('[data-step]');
+  if (st) return t.scrollBy({ left: +st.dataset.step * t.clientWidth, behavior: 'smooth' });
+  if (!e.target.closest('#gal-del')) return;
+  const i = galleryAt(), p = galleryPhotos()[i];
+  if (!p || !confirm('Удалить это фото?')) return;
+  const at = db.photos.indexOf(p), id = p[PHOTO.id];
+  db.photos.splice(at, 1);
+  drawGallery(Math.min(i, galleryPhotos().length - 1));
+  render();
+  if (!await send(() => ({ op: 'unphoto', id, file: p[PHOTO.file] }), 'Фото удалено')) { db.photos.splice(at, 0, p); render(); if ($('#gallery').open) drawGallery(i); }
+});
+$('#gallery').addEventListener('keydown', e => {
+  const t = $('#gallery .gal-track'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (d && t) { e.preventDefault(); t.scrollBy({ left: d * t.clientWidth, behavior: 'smooth' }); }
+});
 document.addEventListener('change', e => {
   const inp = e.target.closest('[data-photo]');
   if (!inp) return;
