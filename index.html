@@ -111,9 +111,10 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 /* Карточка миниатюры: заливка снизу вверх по доле покрашенных; все покрашены — зеленоватый фон и кляксы краски */
 @property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @keyframes fillup { from { --p: 0%; } }
+:root { --blots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g opacity='.3'><g fill='%23e5484d' transform='translate(36 34) rotate(0) scale(0.7)'><use href='%23s'/></g><g fill='%233b82f6' transform='translate(162 46) rotate(140) scale(0.75)'><use href='%23s'/></g><g fill='%23f5b301' transform='translate(112 94) rotate(60) scale(0.6)'><use href='%23s'/></g><g fill='%23a855f7' transform='translate(40 100) rotate(200) scale(0.5)'><use href='%23s'/></g></g></svg>"); }
 .mini { --tint: color-mix(in srgb, #3fa66a 22%, var(--surface)); background: linear-gradient(to top, var(--tint) var(--p), var(--surface) var(--p)); }
 .anim .mini { animation: fillup .9s ease-out; }
-.mini.done { --tint: color-mix(in srgb, #3fa66a 14%, var(--surface)); border-color: color-mix(in srgb, #3fa66a 45%, var(--border)); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g opacity='.3'><g fill='%23e5484d' transform='translate(36 34) rotate(0) scale(0.7)'><use href='%23s'/></g><g fill='%233b82f6' transform='translate(162 46) rotate(140) scale(0.75)'><use href='%23s'/></g><g fill='%23f5b301' transform='translate(112 94) rotate(60) scale(0.6)'><use href='%23s'/></g><g fill='%23a855f7' transform='translate(40 100) rotate(200) scale(0.5)'><use href='%23s'/></g></g></svg>") center / cover no-repeat, var(--tint); }
+.mini.done { --tint: color-mix(in srgb, #3fa66a 14%, var(--surface)); border-color: color-mix(in srgb, #3fa66a 45%, var(--border)); background: var(--blots) center / cover no-repeat, var(--tint); }
 @keyframes grow { from { width: 0; } }
 .anim .bar, .anim .top-bar i, .anim .rate i b { animation: grow .8s ease-out; }
 .tile .v { font-variant-numeric: tabular-nums; }
@@ -174,7 +175,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
-.game.board, .dialog-body.board, .game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
+.game.painted, .dialog-body.painted, .game.board, .dialog-body.board, .game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
 .game.shame::after, .dialog-body.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M100 0L0.0 0.0M100 0L7.6 38.3M100 0L29.3 70.7M100 0L61.7 92.4M100 0L100.0 100.0M70.0 0.0Q76.3 4.7 72.3 11.5M72.3 11.5Q79.9 13.4 78.8 21.2M78.8 21.2Q86.6 20.1 88.5 27.7M88.5 27.7Q95.3 23.7 100.0 30.0M45.0 0.0Q56.6 8.6 49.2 21.0M49.2 21.0Q63.2 24.6 61.1 38.9M61.1 38.9Q75.4 36.8 79.0 50.8M79.0 50.8Q91.4 43.4 100.0 55.0M20.0 0.0Q36.9 12.6 26.1 30.6M26.1 30.6Q46.5 35.7 43.4 56.6M43.4 56.6Q64.3 53.5 69.4 73.9M69.4 73.9Q87.4 63.1 100.0 80.0M0.0 0.0Q21.1 15.7 7.6 38.3M7.6 38.3Q33.1 44.7 29.3 70.7M29.3 70.7Q55.3 66.9 61.7 92.4M61.7 92.4Q84.3 78.9 100.0 100.0' fill='none' stroke='%23a3abb8' stroke-width='.9' opacity='.75'/></svg>") right top / 84px 84px no-repeat,
     radial-gradient(circle, rgba(150,140,125,.5) 0 .8px, transparent 1.3px) 0 0 / 17px 23px,
@@ -221,6 +222,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .film::before { animation: none; } }
 .diamond .sparks i { background: radial-gradient(circle, #fff 0 18%, #c6efff 19%, #4fc3ff); }
 .diamond .sparks::before { background: linear-gradient(105deg, transparent 42%, rgba(200,240,255,.45) 50%, transparent 58%); }
+.game > .blots, .dialog-body > .blots { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: .55; background: var(--blots) center / cover no-repeat; }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
@@ -1115,12 +1117,18 @@ function tierOf(g) {
   const rank = all.filter(v => v > mine).length;
   return rank < Math.ceil(.1 * all.length) ? 'diamond' : rank < Math.ceil(.35 * all.length) ? 'rare' : '';
 }
+// Все миниатюры игры покрашены
+const minisDone = name => {
+  const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), q = m => parseInt(m[MINI.count]) || 1;
+  return !!own.length && own.every(m => (parseInt(m[MINI.painted]) || 0) >= q(m));
+};
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
+  return { sleeved, painted: minisDone(g[COL.name]), board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
+const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: бледные кляксы краски, как на карточках миниатюр
 const filmHtml = '<span class="film"></span>';  // «Новинка»: плёнка закрытой коробки
 const sparksHtml = name => `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>`;
 // Король игры: больше всего побед (не меньше двух); если таких несколько — корона у каждого
@@ -1138,7 +1146,7 @@ function gameCard(g) {
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
-    ${st.fresh ? filmHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
+    ${st.fresh ? filmHtml : ''}${st.painted ? blotsHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
   </article>`;
 }
 
@@ -1165,7 +1173,7 @@ function showGame(g, from) {
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
     ${gamePhotosStrip(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
-    ${st.fresh ? filmHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
+    ${st.fresh ? filmHtml : ''}${st.painted ? blotsHtml : ''}${st.rare || st.diamond ? sparksHtml(name) : ''}
   </div>`;
   $('#close').onclick = () => d.close();
   $('#edit-game').onclick = () => showGameForm(g);
@@ -1524,6 +1532,7 @@ function showLegend() {
     ['┅', 'Пунктир', 'карты есть, но без протекторов'],
     ['◉', 'Пульсирующая рамка', 'карты без протекторов, которые пора упаковать в первую очередь'],
     ['⬢', 'Игровая плитка', 'срезанные углы и бронзовая кайма: в столбце «карты» стоит 0, карт в игре нет'],
+    ['🎨', 'Бледные кляксы краски', 'все миниатюры этой игры покрашены'],
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
     ['📦', 'Плёнка закрытой коробки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
