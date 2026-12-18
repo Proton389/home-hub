@@ -149,6 +149,8 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game.first { border-color: var(--accent); animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) { .game.first { animation: none; } }
+@keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
+.game.landed { animation: landed .35s ease-out; }
 .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .game h3 { font-size: 16px; }
 .ext { flex: none; color: var(--muted); padding: 2px; border-radius: 6px; }
@@ -1224,20 +1226,32 @@ function renderPicker(el) {
 }
 
 let lastPick;
-function showRandom() {
+// Бросок: карточки в окне быстро сменяются, замедляются и останавливаются на выпавшей игре
+async function showRandom() {
   const list = filtered();
   if (!list.length) return toast('Под фильтры ничего не подходит', true);
   const pool = list.length > 1 ? list.filter(g => g !== lastPick) : list;
   const g = lastPick = pool[Math.floor(Math.random() * pool.length)];
-  const d = $('#dialog');
+  const d = $('#dialog'), spin = list.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   d.innerHTML = `<div class="dialog-body">
-    <div class="muted">Выпало из ${list.length} подходящих:</div>
-    ${gameCard(g)}
-    <div class="dialog-actions"><button class="btn" id="again">${ICON.dice} Ещё раз</button><button class="btn ghost" id="close">Закрыть</button></div></div>`;
+    <div class="muted" id="roll-title">${spin ? 'Бросаем кубик…' : `Выпало из ${list.length} подходящих:`}</div>
+    <div id="roll">${gameCard(g)}</div>
+    <div class="dialog-actions"><button class="btn" id="again" ${spin ? 'disabled' : ''}>${ICON.dice} Ещё раз</button><button class="btn ghost" id="close">Закрыть</button></div></div>`;
   $('#again').onclick = showRandom;
   $('#close').onclick = () => d.close();
   d.onclick = e => { if (e.target === d) d.close(); };
   if (!d.open) d.showModal();
+  if (!spin) return;
+  const roll = $('#roll');
+  for (let ms = 60; ms < 400; ms *= 1.25) {
+    roll.innerHTML = gameCard(list[Math.floor(Math.random() * list.length)]);
+    await new Promise(r => setTimeout(r, ms));
+    if (!d.open || $('#roll') !== roll) return;  // окно закрыли или бросили заново
+  }
+  roll.innerHTML = gameCard(g);
+  roll.firstElementChild.classList.add('landed');
+  $('#roll-title').textContent = `Выпало из ${list.length} подходящих:`;
+  $('#again').disabled = false;
 }
 
 async function refreshGames(e) {
