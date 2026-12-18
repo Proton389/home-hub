@@ -180,10 +180,8 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
     radial-gradient(circle, rgba(150,140,125,.5) 0 .8px, transparent 1.3px) 0 0 / 17px 23px,
     radial-gradient(circle, rgba(150,140,125,.4) 0 .6px, transparent 1.1px) 7px 9px / 29px 19px,
     linear-gradient(to top, rgba(150,140,125,.3), transparent 28%); }
-/* Забытая (играли, но больше года назад): карточка пожелтела, как старая бумага — тёплые пятна по краям и загнутый уголок; при наведении цвет возвращается */
+/* Забытая (играли, но больше года назад): карточка пожелтела, как старая бумага — тёплые пятна по краям и загнутый уголок*/
 .game.forgot, .dialog-body.forgot { filter: sepia(.4) saturate(.8); }
-.game.forgot { transition: border-color .15s, transform .15s, filter .4s; }
-.game.forgot:hover { filter: none; }
 .game.forgot::after, .dialog-body.forgot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: linear-gradient(225deg, transparent 50%, rgba(110,75,15,.4) 50%) right top / 24px 24px no-repeat,
     radial-gradient(ellipse at 0 100%, rgba(165,115,30,.3), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(165,115,30,.25), transparent 50%);
