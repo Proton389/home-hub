@@ -474,3 +474,8 @@ assert.ok(t.post({ op: 'miniStatus', id: m1.id, status: 'Покрашена' }).
 assert.equal(t.get().minis[0]['Статус'], 'Покрашена');
 assert.match(t.post({ op: 'miniStatus', id: 'nope', status: 'Покрашена' }).error, /нет/);
 console.log('minis ok');
+assert.match(t.post({ op: 'miniDelete', id: 'nope' }).error, /нет/);
+assert.ok(t.post({ op: 'miniDelete', id: m2.id }).ok && t.drive.files[m2.file].trashed);
+assert.ok(t.post({ op: 'miniDelete', id: m1.id }).ok);
+assert.equal(t.get().minis.length, 0);
+console.log('minis delete ok');

@@ -148,6 +148,16 @@ function doPost(e) {
       ms.getRange(mr, ms.getRange(1, 1, 1, ms.getLastColumn()).getDisplayValues()[0].indexOf('Статус') + 1).setValue(req.status);
       return json({ ok: true });
     }
+    if (req.op === 'miniDelete') {  // строка и фото на Диске (в корзину)
+      if (!text(req.id, 40)) return bad;
+      lock.waitLock(20000);
+      var md = ss.getSheetByName(MINI_SHEET), mdr = md && findRow(md, ['ID'], [req.id]);
+      if (!mdr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
+      var mdf = md.getRange(mdr, MINI_COLS.indexOf('Файл') + 1).getDisplayValues()[0][0];
+      if (mdf) trashFile(mdf);
+      md.deleteRow(mdr);
+      return json({ ok: true });
+    }
     if (req.op === 'unphoto') {
       if (!text(req.id, 40) || !text(req.file, 200)) return bad;
       lock.waitLock(20000);

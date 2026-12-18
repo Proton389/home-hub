@@ -1811,7 +1811,7 @@ function renderMinis(el) {
     const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.st || m[MINI.status] === minisUI.st) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
     $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') + shown.slice(0, 120).map(m => `<div class="card">
       ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
-      <h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2>
+      <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box] && 'коробка: ' + m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <select data-mini="${esc(m[MINI.id])}" aria-label="Статус" style="margin-top:8px">${MINI_ST.map(x => `<option ${x === m[MINI.status] ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('') +
       (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
@@ -1820,6 +1820,11 @@ function renderMinis(el) {
   el.onclick = e => {
     const st = e.target.closest('[data-st]');
     if (st) { minisUI.st = st.dataset.st; minisUI.only = ''; render(); }
+    const del = e.target.closest('[data-del-mini]'), dm = del && db.minis.find(x => x[MINI.id] === del.dataset.delMini);
+    if (dm && confirm(`Удалить «${dm[MINI.name]}»?`)) send(() => ({ op: 'miniDelete', id: dm[MINI.id] }), 'Удалено').then(res => {
+      if (res) { db.minis.splice(db.minis.indexOf(dm), 1); minisUI.only = ''; }
+      render();
+    });
     if (e.target.closest('[data-all]')) { minisUI.only = ''; list(); }
     if (e.target.closest('#mini-pick')) {
       const pool = db.minis.filter(m => m[MINI.status] === 'Грунтована');
