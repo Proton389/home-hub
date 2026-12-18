@@ -149,6 +149,9 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .gonf:hover { rotate: 4deg; }
 .gonf.bronze { --m1: #f0b985; --m2: #a8662e; --m3: #dca468; --m4: #6e3f1b; }
 .gonf.silver { --m1: #f7f9fc; --m2: #939eb0; --m3: #e1e7ef; --m4: #626d7d; }
+.gonf.ember { --m1: #ffd27a; --m2: #e0461a; --m3: #ff8a3a; --m4: #8a1b07; animation: emberglow 1.4s ease-in-out infinite; }
+@keyframes emberglow { 50% { filter: drop-shadow(0 0 9px rgba(255,110,30,.85)); } }
+@media (prefers-reduced-motion: reduce) { .gonf.ember { animation: none; } }
 .gonf.gold { --m1: #fff3b0; --m2: #d19a10; --m3: #f8da62; --m4: #8f6008; }
 .gonf stop:nth-child(1) { stop-color: var(--m1); } .gonf stop:nth-child(2) { stop-color: var(--m2); } .gonf stop:nth-child(3) { stop-color: var(--m3); } .gonf stop:nth-child(4) { stop-color: var(--m4); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
@@ -698,7 +701,7 @@ function render() {
   computeStats();
   $('#title').textContent = branch.title;
   $('#subtitle').textContent = branch.subtitle?.() ?? '';
-  $('#gonfs').innerHTML = branch.id === 'games' ? sleevesBanner() + paintBanner() : '';
+  $('#gonfs').innerHTML = (GONFS[branch.id === 'games' ? tab.id : branch.id] ?? []).map(f => f()).join('');
   tab.render($('#view'));
   const key = `${branch.id}/${tab.id}`, fresh = key !== animKey, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   animKey = key;
@@ -1289,8 +1292,19 @@ document.addEventListener('click', e => {
   showRules(a.dataset.rules, list);
 });
 
-// Гонфалон-знамя: tier — gold | silver | bronze; brush — добавить на щит кисточку (миниатюры)
-function gonf(kind, tier, hint, brush) {
+// Значки на щите знамени (поле 24×24)
+const GLYPH = {
+  brush: '<path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="15.5" cy="15.5" r=".8"/>',
+  sparkle: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/>',
+  star: '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+  scroll: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M9 8h7M9 12h7M9 16h4"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  flame: '<path d="M12 2c1 4.5 6 5.5 6 11a6 6 0 0 1-12 0c0-2.5 1.2-3.8 2.5-5 0 2 1 3 2 3 .5-3-.5-5.5 1.5-9z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 2v5M16 2v5"/>',
+};
+// Гонфалон-знамя: tier — gold | silver | bronze | ember; glyph — значок на щите
+function gonf(kind, tier, hint, glyph) {
   const g = `url(#gonf-${kind})`;
   return `<svg class="gonf ${tier}" viewBox="0 0 44 70" role="img" aria-label="${hint}"><title>${hint}</title>
     <defs><linearGradient id="gonf-${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0"/><stop offset=".35"/><stop offset=".6"/><stop offset="1"/></linearGradient></defs>
@@ -1298,7 +1312,7 @@ function gonf(kind, tier, hint, brush) {
     <path d="M5,5 H39 V66 L22,54 L5,66 Z" fill="${g}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
     <path d="M9,9 H35 V58 L22,49 L9,58 Z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1"/>
     <g transform="translate(12 15) scale(20 25)"><path d="M0,.1 Q.25,.1 .5,0 Q.75,.1 1,.1 L1,.7 C1,.88 .7,.95 .5,1 C.3,.95 0,.88 0,.7 Z" fill="${g}" stroke="rgba(0,0,0,.55)" stroke-width="1.4" vector-effect="non-scaling-stroke" style="filter:brightness(1.15)"/></g>
-    ${brush ? `<g transform="translate(15.5 19) scale(.55)" fill="none" stroke="rgba(0,0,0,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></g>` : ''}
+    ${glyph ? `<g transform="translate(15.5 19) scale(.55)" fill="none" stroke="rgba(0,0,0,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${glyph}</g>` : ''}
   </svg>`;
 }
 // Протекторы: gold — все игры с картами в протекторах, silver — все «в первую очередь», bronze — хоть одна игра. Нет ни одной — знамени нет.
@@ -1314,8 +1328,59 @@ function paintBanner() {
   const all = sum(q), painted = sum(m => n(m, MINI.painted)), clean = sum(m => Math.max(0, q(m) - n(m, MINI.primed) - n(m, MINI.painted)));
   const tier = !all ? '' : painted === all ? 'gold' : !clean ? 'silver' : painted ? 'bronze' : '';
   const hint = { gold: 'Золотой гонфалон: все миниатюры покрашены', silver: 'Серебряный гонфалон: «новых» миниатюр не осталось — все в грунте или покрашены', bronze: 'Бронзовый гонфалон: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
-  return tier ? gonf('p', tier, hint, true) : '';
+  return tier ? gonf('p', tier, hint, GLYPH.brush) : '';
 }
+
+// Остальные знамёна. Доля: золото — все, серебро — от 90%, бронза — от половины.
+const byShare = (n, all) => !all ? '' : n === all ? 'gold' : n / all >= .9 ? 'silver' : n / all >= .5 ? 'bronze' : '';
+const byCount = (n, [b, s, g]) => n >= g ? 'gold' : n >= s ? 'silver' : n >= b ? 'bronze' : '';
+const TIER_NAME = { gold: 'Золотой', silver: 'Серебряный', bronze: 'Бронзовый', ember: 'Горящий' };
+const mkGonf = (kind, glyph, tier, text) => tier ? gonf(kind, tier, `${TIER_NAME[tier]} гонфалон: ${text}`, glyph) : '';
+const played = () => db.games.filter(g => playsOf(g[COL.name]));
+function shelfBanner() {  // «Полка позора»: бронза — сыграна половина игр, серебро — на полке пусто, золото — сыграно всё
+  const all = db.games.length, n = played().length, empty = all && !db.games.some(g => marksOf(g).includes(MARKS[1]));
+  return mkGonf('shelf', GLYPH.dice, !all ? '' : n === all ? 'gold' : empty ? 'silver' : n / all >= .5 ? 'bronze' : '', `сыграно ${n} из ${all} игр`);
+}
+function newbieBanner() {  // все новинки сыграны хотя бы раз
+  const fresh = db.games.filter(g => marksOf(g).includes(MARKS[0])), n = fresh.filter(g => playsOf(g[COL.name])).length;
+  return fresh.length && n === fresh.length ? mkGonf('newbie', GLYPH.sparkle, 'gold', `все новинки сыграны (${n})`) : '';
+}
+function ratedBanner() {  // оценены сыгранные игры: бронза — хоть одна, серебро — половина, золото — все
+  const p = played(), n = p.filter(g => ratingOf(g[COL.name])).length;
+  return mkGonf('rated', GLYPH.star, !n ? '' : n === p.length ? 'gold' : n / p.length >= .5 ? 'silver' : 'bronze', `оценено ${n} из ${p.length} сыгранных игр`);
+}
+function rulesBanner() {
+  const n = db.games.filter(g => String(g[COL.rules] ?? '').trim()).length;
+  return mkGonf('rules', GLYPH.scroll, byShare(n, db.games.length), `правила есть у ${n} из ${db.games.length} игр`);
+}
+function infoBanner() {  // полное описание: обложка, число игроков, время и сложность
+  const n = db.games.filter(g => String(g[COL.cover] ?? '').trim() && num(g[COL.min]) && num(g[COL.max]) && num(g[COL.time]) && num(g[COL.weight])).length;
+  return mkGonf('info', GLYPH.book, byShare(n, db.games.length), `полностью описаны ${n} из ${db.games.length} игр`);
+}
+const weekOf = d => Math.floor((d.getTime() + 3 * 864e5) / (7 * 864e5));  // неделя с понедельника
+function streakBanner() {  // недель подряд с партией: 2 / 4 / 8
+  const weeks = new Set(db.log.map(e => parseDate(e[LOG.date])).filter(Boolean).map(weekOf)), cur = weekOf(new Date());
+  let w = weeks.has(cur) ? cur : weeks.has(cur - 1) ? cur - 1 : null, n = 0;
+  while (w != null && weeks.has(w)) { n++; w--; }
+  return mkGonf('streak', GLYPH.flame, byCount(n, [2, 4, 8]), `партии ${n} ${plural(n, 'неделю', 'недели', 'недель')} подряд`);
+}
+function yearBanner() {  // партий в этом году: 25 / 50 / 100
+  const y = new Date().getFullYear(), n = db.log.filter(e => parseDate(e[LOG.date])?.getFullYear() === y).length;
+  return mkGonf('year', GLYPH.calendar, byCount(n, [25, 50, 100]), `${n} ${plural(n, 'партия', 'партии', 'партий')} в ${y} году`);
+}
+function fireBanner() {  // появляется, только если есть просроченные предзаказы
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const n = db.preorders.filter(p => { const d = parseDate(p[PRE.date]); return d && d < t; }).length;
+  return mkGonf('fire', GLYPH.flame, n ? 'ember' : '', `просрочено предзаказов: ${n}`);
+}
+// Какие знамёна где висят: вкладки раздела «Настольные игры» по id, остальные разделы — по id раздела
+const GONFS = {
+  picker: [sleevesBanner, paintBanner, shelfBanner, newbieBanner, rulesBanner, infoBanner],
+  sleeves: [sleevesBanner, paintBanner],
+  stats: [streakBanner, yearBanner, ratedBanner],
+  preorders: [fireBanner],
+  minis: [paintBanner],
+};
 
 function renderPicker(el) {
   const times = ['', 20, 30, 45, 60, 90, 120, 180, 240];
