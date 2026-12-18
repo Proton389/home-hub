@@ -9,6 +9,7 @@ var WRITABLE = ['preorders', 'players', 'sleeves', 'wishlist'];  // эти ли�
 var LOG_SHEET = 'Журнал', LOG_SCORES = 'Очки', LOG_COLS = ['ID', 'Дата', 'Игра', 'Игроки', 'Победители', 'Заметка', LOG_SCORES];
 var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'Оценка'];
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
+var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса'];  // что хотим купить; «Голоса» — число от 0 до 10
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
@@ -25,6 +26,7 @@ function doGet() {
     data.log = readNamed(ss, LOG_SHEET);
     data.ratings = readNamed(ss, RATINGS_SHEET);
     data.comments = readNamed(ss, COMMENTS_SHEET);
+    data.photos = readNamed(ss, PHOTOS_SHEET);
     data.sleeves = readNamed(ss, SLEEVES_SHEET);
     data.wishlist = readNamed(ss, WISH_SHEET);
     return json(data);
@@ -108,12 +110,38 @@ function doPost(e) {
       var log = ss.getSheetByName(LOG_SHEET), row = log && findRow(log, ['ID'], [req.id]);
       if (!row) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
       log.deleteRow(row);
+      dropPhotos(ss.getSheetByName(PHOTOS_SHEET), req.id);
       var cs2 = ss.getSheetByName(COMMENTS_SHEET);  // комментарии к партии уходят вместе с ней
       if (cs2 && cs2.getLastRow() > 1) {
         var cv = cs2.getDataRange().getDisplayValues(), ci = cv[0].indexOf('ID');
         for (var k = cv.length - 1; k >= 1; k--) if (norm(cv[k][ci]) === norm(req.id)) cs2.deleteRow(k + 1);  // снизу вверх, чтобы номера строк не сдвигались
       }
       syncCounters(ss);
+      return json({ ok: true });
+    }
+    if (req.op === 'photo') {  // фото партии: JPEG в base64 (сайт заранее сжимает), до PHOTO_MAX на партию
+      if (!text(req.id, 40) || !text(req.data, 3000000)) return bad;
+      lock.waitLock(20000);
+      var lgp = ss.getSheetByName(LOG_SHEET);
+      if (!lgp || !findRow(lgp, ['ID'], [req.id])) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
+      var bytes = Utilities.base64Decode(req.data);
+      if (bytes[0] !== -1 || bytes[1] !== -40) return json({ error: 'Нужен JPEG' });  // FF D8; чужие файлы на Диск не принимаем
+      var ph = getOrCreate(ss, PHOTOS_SHEET, PHOTO_COLS);
+      if (readSheet(ph).filter(function (p) { return norm(p['ID']) === norm(req.id); }).length >= PHOTO_MAX) return json({ error: 'К партии можно добавить не больше ' + PHOTO_MAX + ' фото' });
+      var pf = DriveApp.getFoldersByName(PHOTO_FOLDER);
+      pf = pf.hasNext() ? pf.next() : DriveApp.createFolder(PHOTO_FOLDER);
+      var file = pf.createFile(Utilities.newBlob(bytes, 'image/jpeg', req.id + '_' + Date.now() + '.jpg'));
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);  // иначе сайт не покажет миниатюру
+      ph.appendRow([safe(req.id), file.getId()]);
+      return json({ ok: true, file: file.getId() });
+    }
+    if (req.op === 'unphoto') {
+      if (!text(req.id, 40) || !text(req.file, 200)) return bad;
+      lock.waitLock(20000);
+      var up = ss.getSheetByName(PHOTOS_SHEET), ur = up && findRow(up, PHOTO_COLS, [req.id, req.file]);
+      if (!ur) return json({ error: 'Такого фото нет — обновите страницу' });
+      trashFile(req.file);
+      up.deleteRow(ur);
       return json({ ok: true });
     }
     if (req.op === 'editComment') {  // исправить комментарий (строка ищется по записи, игроку и старому тексту); пустой текст — удалить
@@ -151,6 +179,16 @@ function doPost(e) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+// Удаляет фото записи журнала: строки листа и файлы на Диске (в корзину)
+function dropPhotos(sheet, id) {
+  if (!sheet || sheet.getLastRow() < 2) return;
+  var v = sheet.getDataRange().getDisplayValues(), ci = v[0].indexOf('ID'), fi = v[0].indexOf('Файл');
+  for (var k = v.length - 1; k >= 1; k--) if (norm(v[k][ci]) === norm(id)) { trashFile(v[k][fi]); sheet.deleteRow(k + 1); }
+}
+function trashFile(id) {
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (err) { /* файл уже удалили на Диске — строка всё равно уходит */ }
 }
 
 function sheetById(ss, id) {

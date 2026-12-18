@@ -36,13 +36,14 @@ function setup({ password = 'secret', props: extra = {} } = {}) {
     new FakeSheet(489614522, 'Лист3', [['Название', 'ДД/ММ/ГГГГ', 'Заметка', ''], ['TES', '01.08.2027', 'коробка', 'без заголовка']]),
     new FakeSheet(515997837, 'Лист5', [['Игрок', 'Партий', 'Побед'], ['Оверлорд', '0', '0'], ['Азраэль ', '0', '0']]),
   ];
-  const drive = { folders: [], copies: [], trashed: [], triggers: [], today: null, tg: [], cache: {}, logs: [] };
+  const drive = { files: {}, folders: [], copies: [], trashed: [], triggers: [], today: null, tg: [], cache: {}, logs: [] };
   const props = { PASSWORD: password, ...extra };
   const ctx = {
     DriveApp: {
+      Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' },
       getFoldersByName: n => { const f = drive.folders.filter(x => x.name === n); return { hasNext: () => f.length > 0, next: () => f.shift() }; },
-      createFolder: n => { const f = { name: n, files: [], getFiles() { const a = [...this.files]; return { hasNext: () => a.length > 0, next: () => a.shift() }; } }; drive.folders.push(f); return f; },
-      getFileById: () => ({ makeCopy: (name, folder) => {
+      createFolder: n => { const f = { name: n, files: [], createFile(b) { const id = 'F' + Object.keys(drive.files).length; const x = { id, blob: b, getId: () => id, setSharing(a, p) { this.shared = [a, p]; }, setTrashed() { this.trashed = true; } }; drive.files[id] = x; return x; }, getFiles() { const a = [...this.files]; return { hasNext: () => a.length > 0, next: () => a.shift() }; } }; drive.folders.push(f); return f; },
+      getFileById: id => drive.files[id] ?? ({ makeCopy: (name, folder) => {
         const c = { name, n: drive.copies.length, getDateCreated() { return new Date(2026, 0, 1 + this.n); }, setTrashed() { drive.trashed.push(this.n); } };
         drive.copies.push(c); folder.files.push(c); return c;
       } }),
@@ -53,7 +54,7 @@ function setup({ password = 'secret', props: extra = {} } = {}) {
       newTrigger: fn => { const tr = { fn, getHandlerFunction: () => fn }; const b = { timeBased: () => b, onMonthDay: d => { tr.day = d; return b; }, everyDays: n => { tr.every = n; return b; }, atHour: h => { tr.hour = h; return b; }, create: () => drive.triggers.push(tr) }; return b; },
       getService: () => ({ getUrl: () => drive.serviceUrl ?? 'https://script.google.com/macros/s/DEPLOY/exec' }),
     },
-    Utilities: { formatDate: d => drive.today ?? d.toISOString().slice(0, 10), getUuid: () => 'aaaa-bbbb-cccc' },
+    Utilities: { base64Decode: s => Array.from(Buffer.from(s, 'base64'), b => (b > 127 ? b - 256 : b)), newBlob: (bytes, type, name) => ({ bytes, type, name }), formatDate: d => drive.today ?? d.toISOString().slice(0, 10), getUuid: () => 'aaaa-bbbb-cccc' },
     UrlFetchApp: { fetch: (url, o) => { drive.tg.push({ url, method: url.split('/').pop(), body: JSON.parse(o.payload) }); return { getContentText: () => '{"ok":true}' }; } },
     CacheService: { getScriptCache: () => ({ get: k => drive.cache[k] ?? null, put: (k, v) => { drive.cache[k] = v; } }) },
     HtmlService: { createHtmlOutput: s => ({ s }) },
@@ -427,3 +428,26 @@ assert.equal(t.drive.tg.length, 0);
 assert.throws(() => t.ctx.setupTelegram(), /TG_TOKEN/);
 
 console.log('apps-script.gs: все проверки прошли');
+
+// фото партии: только JPEG, только к существующей записи, не больше 12, удаляются вместе с записью
+t = setup();
+const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
+const pid = t.post(play('Ханаби', ['Оверлорд'])).id;
+assert.equal(t.post({ op: 'photo', id: pid, data: jpg, password: 'nope' }).error, 'password');
+assert.match(t.post({ op: 'photo', id: 'nope', data: jpg }).error, /нет/);
+assert.equal(t.post({ op: 'photo', id: pid, data: Buffer.from('GIF89a').toString('base64') }).error, 'Нужен JPEG');
+assert.equal(t.sheet('Фото'), undefined);  // отказы ничего не создали
+const up1 = t.post({ op: 'photo', id: pid, data: jpg });
+assert.ok(up1.ok && up1.file);
+assert.deepEqual(t.drive.files[up1.file].shared, ['link', 'view']);
+assert.deepEqual(t.get().photos, [{ ID: pid, Файл: up1.file }]);
+for (let i = 1; i < 12; i++) assert.ok(t.post({ op: 'photo', id: pid, data: jpg }).ok);
+assert.match(t.post({ op: 'photo', id: pid, data: jpg }).error, /не больше 12/);
+assert.deepEqual(t.post({ op: 'unphoto', id: pid, file: up1.file }), { ok: true });
+assert.ok(t.drive.files[up1.file].trashed);
+assert.match(t.post({ op: 'unphoto', id: pid, file: up1.file }).error, /нет/);
+assert.equal(t.get().photos.length, 11);
+t.post({ op: 'unlog', id: pid });
+assert.equal(t.get().photos.length, 0);
+assert.ok(Object.values(t.drive.files).every(f => f.trashed));
+console.log('photos ok');
