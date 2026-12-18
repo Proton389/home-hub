@@ -293,6 +293,8 @@ td input:not([type=number]) { min-width: 130px; }
 .log-comment .btn.icon { width: 24px; min-width: 24px; height: 24px; padding: 0; vertical-align: middle; }
 .log-comment { font-size: 14px; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
 .log-add { margin-top: 4px; padding: 2px 6px; }
+.log-photos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.log-photos img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; display: block; background: var(--border); }
 .comment-form { display: grid; gap: 6px; margin-top: 6px; }
 .comment-form textarea { resize: vertical; }
 .comment-form .row { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
@@ -391,6 +393,7 @@ const SLV = { name: 'Название', size: 'Размер', count: 'Колич
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
 const RATE = { game: 'Игра', player: 'Игрок', value: 'Оценка' };  // лист «Оценки»
+const PHOTO = { id: 'ID', file: 'Файл' }, PHOTO_MAX = 12;  // лист «Фото»: снимки партий лежат на Google Диске
 const CMT = { id: 'ID', player: 'Игрок', text: 'Комментарий' };  // лист «Комментарии» — комментарии участников к партиям
 
 const svg = (p, s = 16) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -423,7 +426,7 @@ const BRANCHES = [
   ] },
 ];
 
-let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [], comments: [], wishlist: [] };
+let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [] };
 let branch, tab;
 
 const $ = s => document.querySelector(s);
@@ -455,7 +458,7 @@ async function fetchData() {
     try { localStorage.setItem(RELAY_KEY, '1'); } catch {}
   }
   if (data.error) throw new Error(data.error);
-  const fresh = { log: [], ratings: [], sleeves: [], comments: [], wishlist: [], ...data };
+  const fresh = { log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [], ...data };
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), db: fresh })); } catch {}
   $('#offline').hidden = true;
   return fresh;
@@ -722,6 +725,7 @@ async function deletePlay(entry) {
   const comments = db.comments;
   db.log.splice(i, 1);
   db.comments = comments.filter(c => String(c[CMT.id]) !== String(entry[LOG.id]));
+  db.photos = db.photos.filter(p => String(p[PHOTO.id]) !== String(entry[LOG.id]));
   render();
   if (!await send(() => ({ op: 'unlog', id: entry[LOG.id] }), 'Запись удалена')) { db.log.splice(i, 0, entry); db.comments = comments; render(); }
 }
@@ -1282,7 +1286,7 @@ function renderLog() {
       const who = splitNames(e[LOG.players]).map(n => (won.has(norm(n)) ? `<span class="winner" title="Победитель">${ICON.trophy}${esc(n)}</span>` : esc(n)) +
         (pts.has(norm(n)) ? ` <span class="pts" title="Очки">${esc(pts.get(norm(n)))}</span>` : '')).join(', ');
       return `<li><div class="log-date">${esc(e[LOG.date])}</div>
-        <div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${who}${won.size ? '' : ' · победила игра'}</div>${String(e[LOG.note] ?? '').trim() ? `<div class="log-note">${esc(e[LOG.note])}</div>` : ''}${commentsBlock(e)}</div>
+        <div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${who}${won.size ? '' : ' · победила игра'}</div>${String(e[LOG.note] ?? '').trim() ? `<div class="log-note">${esc(e[LOG.note])}</div>` : ''}${photosBlock(e)}${commentsBlock(e)}</div>
         <div class="actions"><button class="btn icon ghost sm" data-edit-log="${i}" title="Изменить запись" aria-label="Изменить запись">${ICON.edit}</button><button class="btn icon ghost sm" data-unlog="${i}" title="Удалить запись" aria-label="Удалить запись">${ICON.trash}</button></div></li>`;
     }).join('')}</ul>${entries.length > 10 ? `<button class="btn ghost sm" id="log-more">${statsUI.log ? 'Свернуть' : `Показать все (${entries.length})`}</button>` : ''}`
     : '<div class="empty">Пока ни одной партии. Нажмите «Записать партию».</div>';
@@ -1312,6 +1316,48 @@ async function editComment(c, text) {
     render();
   }
 }
+
+// Фото партии: сжимаем в браузере (длинная сторона до 1600 px, JPEG 0.8 — ~250 КБ вместо 5 МБ; заодно пропадают EXIF и геометка)
+// и отправляем по одному — так не упираемся в лимиты запроса Apps Script. Возвращает base64 без префикса.
+async function shrinkPhoto(file, max = 1600) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });  // поворот снимка с телефона учтён
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+  if (!blob) throw new Error('не удалось сжать');
+  return new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
+}
+async function uploadPhotos(id, files) {
+  const room = PHOTO_MAX - db.photos.filter(p => String(p[PHOTO.id]) === id).length;
+  if (room <= 0) return toast(`К партии можно добавить не больше ${PHOTO_MAX} фото`, true);
+  if (files.length > room) { toast(`Влезет только ${room} фото из ${files.length}`, true); files = files.slice(0, room); }
+  let done = 0;
+  for (const f of files) {
+    let data;
+    try { data = await shrinkPhoto(f); } catch { toast(`Не удалось прочитать «${f.name}» — нужен обычный снимок (JPEG, PNG)`, true); continue; }
+    const res = await send(() => ({ op: 'photo', id, data }), `Фото ${++done} из ${files.length}`);
+    if (!res) break;  // причина уже показана; остальные не пытаемся
+    db.photos.push({ [PHOTO.id]: id, [PHOTO.file]: res.file });
+    render();
+  }
+}
+const photoUrl = (file, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(file)}&sz=w${w}`;
+function photosBlock(e) {
+  const id = String(e[LOG.id] ?? '');
+  if (!id) return '';
+  const list = db.photos.filter(p => String(p[PHOTO.id]) === id);
+  return `<div class="log-photos">${list.map(p => `<a href="${photoUrl(p[PHOTO.file], 1600)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(p[PHOTO.file], 200)}" alt="Фото партии"></a>`).join('')}</div>` +
+    (list.length < PHOTO_MAX ? `<label class="btn ghost sm log-add">+ фото<input type="file" accept="image/*" multiple hidden data-photo="${esc(id)}"></label>` : '');
+}
+document.addEventListener('change', e => {
+  const inp = e.target.closest('[data-photo]');
+  if (!inp) return;
+  const files = [...inp.files];
+  inp.value = '';
+  if (files.length) uploadPhotos(inp.dataset.photo, files);
+});
 
 // Комментарии участников под записью журнала; «+ комментарий» открывает окошко: участник и текст до 250 символов
 function commentsBlock(e) {
@@ -2145,7 +2191,7 @@ let cached = null;
 try { cached = JSON.parse(localStorage.getItem(CACHE_KEY)); } catch {}
 if (!API) $('#view').innerHTML = '<div class="empty">Сайт ещё не подключён к Google-таблице: впишите адрес Apps Script в строку <code>const API</code> в index.html (см. README.md).</div>';
 else {
-  if (cached?.db) { db = { log: [], ratings: [], sleeves: [], comments: [], wishlist: [], ...cached.db }; route(); }  // мгновенно — прошлая копия; свежая подгрузится следом
+  if (cached?.db) { db = { log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [], ...cached.db }; route(); }  // мгновенно — прошлая копия; свежая подгрузится следом
   refresh().catch(e => {
     if (cached?.db) {
       const at = new Date(cached.at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
