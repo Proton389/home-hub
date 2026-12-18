@@ -135,6 +135,12 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .game { display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
 .game:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); transform: translateY(-2px); }
+/* Игра целиком в протекторах — карточка-башенный щит: стальная кайма (фон) и внутренняя плашка ::before той же формы */
+.game.sleeved { --tip: 30px; position: relative; border: 0; border-radius: 0; padding-bottom: calc(18px + var(--tip)); background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tip)), 50% 100%, 0 calc(100% - var(--tip))); transition: background-position .5s, transform .15s; }
+.game.sleeved:hover { background-position: 100% 100%; }
+.game.sleeved::before { content: ""; position: absolute; inset: 3px; background: var(--surface); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--tip) + 2px), 50% calc(100% - 1px), 0 calc(100% - var(--tip) + 2px)); }
+.dialog-body .game.sleeved::before { background: var(--surface-2); }
+.game.sleeved > * { position: relative; }
 .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .game h3 { font-size: 16px; }
 .ext { flex: none; color: var(--muted); padding: 2px; border-radius: 6px; }
@@ -912,7 +918,7 @@ const cardsNote = g => {
 
 function gameCard(g) {
   const name = g[COL.name], link = String(g[COL.link] ?? '');
-  return `<article class="card game" data-gi="${db.games.indexOf(g)}">
+  return `<article class="card game${num(g[COL.sleeves]) === 1 ? ' sleeved' : ''}" data-gi="${db.games.indexOf(g)}">
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b></span><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
