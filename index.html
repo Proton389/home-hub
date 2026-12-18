@@ -914,7 +914,7 @@ function gameCard(g) {
   const name = g[COL.name], link = String(g[COL.link] ?? '');
   return `<article class="card game" data-gi="${db.games.indexOf(g)}">
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
-    ${gameFacts(g)}${miniNote(name)}
+    ${gameFacts(g)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b></span><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
   </article>`;
 }
@@ -934,7 +934,7 @@ function showGame(g) {
   d.innerHTML = `<div class="dialog-body">
     <div class="game-top"><h3 class="info-title">${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
     ${coverImg(g, 800, 'cover', `Обложка: ${name}`)}
-    ${gameFacts(g)}
+    ${gameFacts(g)}${miniNote(name)}
     ${extra.length ? `<dl class="info">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '<div class="muted">Описание пока не добавлено.</div>'}
     <div class="field"><span>Оценки${r ? ` · средняя ${r.avg.toFixed(1)} из 5` : ''}</span>
       <div class="ratings">${ratingRows || '<span class="muted">Оценить игру смогут те, кто в неё сыграл: запишите партию — и здесь появятся игроки.</span>'}</div>
@@ -1795,7 +1795,7 @@ function miniNote(name) {
 }
 document.addEventListener('click', e => {  // раздел «Миниатюры» откроется уже с фильтром по игре
   const a = e.target.closest('[data-mini-game]');
-  if (a) Object.assign(minisUI, { game: a.dataset.miniGame, st: '', q: '', only: '' });
+  if (a) { Object.assign(minisUI, { game: a.dataset.miniGame, st: '', q: '', only: '' }); $('#dialog').close(); }  // ссылка стоит в окне игры — оно закрывается
 });
 function renderMinis(el) {
   const qty = m => parseInt(m[MINI.count]) || 1, n = (m, k) => parseInt(m[k]) || 0, sum = list => list.reduce((t, m) => t + qty(m), 0);
