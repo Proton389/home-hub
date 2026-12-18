@@ -293,20 +293,19 @@ td input:not([type=number]) { min-width: 130px; }
 .pre-list { padding: 6px; }
 .pre-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px 150px auto 36px; gap: 8px; align-items: center; padding: 4px; border-radius: 10px; }
 .pre-row + .pre-row { border-top: 1px solid var(--border); border-radius: 0; }
-/* Предзаказ: строка заполняется слева направо за последние полгода перед приходом; просроченный — горит */
+/* Предзаказ: строка заполняется слева направо за последние полгода перед приходом; просроченный — горит, по строке вспыхивают огоньки */
 @property --fill { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @keyframes fillrow { from { --fill: 0%; } }
 .pre-row { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 15%, transparent) var(--fill), transparent var(--fill)); }
 .anim .pre-row { animation: fillrow .9s ease-out; }
-.pre-list .pre-row.burn { position: relative; border-radius: 10px; border-top-color: transparent; margin-top: 12px; background: linear-gradient(to top, rgba(255,95,25,.3), rgba(255,175,60,.08) 70%, transparent); box-shadow: 0 0 14px rgba(255,110,30,.35); animation: burn 1.6s ease-in-out infinite; }
-.pre-row.burn::before, .pre-row.burn::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); pointer-events: none; background-repeat: repeat-x; background-position: bottom; transform-origin: 50% 100%; }
-.pre-row.burn::before { height: 18px; background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 18'><defs><linearGradient id='g' x1='0' y1='1' x2='0' y2='0'><stop offset='0' stop-color='%23ff4d12'/><stop offset='1' stop-color='%23ffd23f'/></linearGradient></defs><path d='M1 18C3 12 9 10 12 0C16 6 20 9 22 14C24 11 27 12 29 18Z' fill='url(%23g)'/></svg>"); background-size: 30px 18px; animation: flame 1.1s ease-in-out infinite; }
-.pre-row.burn::after { height: 12px; background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 12'><defs><linearGradient id='g' x1='0' y1='1' x2='0' y2='0'><stop offset='0' stop-color='%23ff9a1f'/><stop offset='1' stop-color='%23fff0a0'/></linearGradient></defs><path d='M1 12C3 8 7 6 9 0C12 4 14 6 16 9C17 8 19 9 21 12Z' fill='url(%23g)'/></svg>"); background-size: 22px 12px; animation: flame .8s ease-in-out -.4s infinite; }
+.pre-list .pre-row.burn { position: relative; border-radius: 10px; border-top-color: transparent; background: linear-gradient(to top, rgba(255,95,25,.3), rgba(255,175,60,.08) 70%, transparent); box-shadow: 0 0 14px rgba(255,110,30,.35); animation: burn 1.6s ease-in-out infinite; }
 .pre-row.burn .when { color: #ff7a2f; }
-.pre-row.burn .when::before { content: "🔥 "; }
-@keyframes flame { 0%, 100% { scale: 1 .82; } 50% { scale: 1.04 1.12; } }
+.embers { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.embers i { position: absolute; left: var(--x); top: var(--y); font-style: normal; line-height: 1; font-size: var(--s, 16px); scale: 0; animation: ember 2.4s ease-in-out infinite; animation-delay: var(--w); }
+.embers i::before { content: "🔥"; }
+@keyframes ember { 0%, 55%, 100% { scale: 0; translate: 0 4px; } 20% { scale: 1.15; translate: 0 -2px; } 35% { scale: .9; translate: 0 -5px; } }
 @keyframes burn { 50% { box-shadow: 0 0 22px rgba(255,120,30,.5); } }
-@media (prefers-reduced-motion: reduce) { .pre-row.burn, .pre-row.burn::before, .pre-row.burn::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pre-row.burn { animation: none; } .embers { display: none; } }
 
 .pre-row input { background: transparent; border-color: transparent; }
 .pre-row input:hover { border-color: var(--border); }
@@ -1897,6 +1896,7 @@ const toISO = d => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const fromISO = s => { const [y, m, d] = String(s).split('-'); return y && m && d ? `${d}.${m}.${y}` : ''; };
 
 const tickHtml = d => d && d > Date.now() ? `<small class="tick" aria-hidden="true" data-t="${+d}"></small>` : '';
+const EMBERS = '<span class="embers" aria-hidden="true"><i style="--x:4%;--y:18%;--w:0s;--s:16px"></i><i style="--x:18%;--y:55%;--w:0.9s;--s:14px"></i><i style="--x:33%;--y:12%;--w:1.5s;--s:18px"></i><i style="--x:47%;--y:60%;--w:0.4s;--s:14px"></i><i style="--x:60%;--y:20%;--w:1.2s;--s:16px"></i><i style="--x:72%;--y:58%;--w:1.9s;--s:18px"></i><i style="--x:85%;--y:15%;--w:0.6s;--s:14px"></i><i style="--x:93%;--y:52%;--w:1.4s;--s:16px"></i></span>';  // огоньки на горящей строке
 const FILL_SPAN = 180 * 864e5;  // даты заказа в таблице нет, поэтому строка заполняется за последние 180 дней до прихода
 function tickAll() {  // раз в секунду: «12 д 05:32:11» до полуночи дня прихода; меньше суток — цвет акцента
   document.querySelectorAll('.tick').forEach(el => {
@@ -1954,6 +1954,7 @@ function renderPreorders(el) {
           <span class="when ${cls}">${text}${tickHtml(d)}</span>
           <button class="btn sm" data-got="${i}" title="Игра пришла — добавить в коллекцию">✓ Получен</button>
           <button class="btn icon ghost" data-del="${i}" title="Удалить предзаказ" aria-label="Удалить предзаказ">${ICON.trash}</button>
+          ${cls === 'late' ? EMBERS : ''}
         </div>`;
       }).join('')}</div></section>`).join('')}</div>`;
 
@@ -1975,6 +1976,8 @@ function renderPreorders(el) {
       const nd = parseDate(p[PRE.date]), [text, cls] = until(nd);
       t.nextElementSibling.innerHTML = text + tickHtml(nd);
       t.parentElement.classList.toggle('burn', cls === 'late');
+      t.parentElement.querySelector('.embers')?.remove();
+      if (cls === 'late') t.parentElement.insertAdjacentHTML('beforeend', EMBERS);
       t.parentElement.style.setProperty('--fill', text === 'сегодня' ? '100%' : '0%');
       tickAll();
       t.nextElementSibling.className = 'when ' + cls;
