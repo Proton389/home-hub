@@ -107,6 +107,10 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
 .stats-len { margin: 10px 0 6px; }
 .stats-len .chip { --c: var(--accent); padding: 5px 10px; font-size: 12px; }
+/* Плавное заполнение полос и счётчиков: только при заходе на вкладку, не при каждой перерисовке */
+@keyframes grow { from { width: 0; } }
+.anim .bar, .anim .top-bar i, .anim .rate i b { animation: grow .8s ease-out; }
+.tile .v { font-variant-numeric: tabular-nums; }
 .tile .v { font-size: 28px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
 .tile.text .v { font-size: 20px; }
 .tile .l { margin-top: 4px; color: var(--muted); font-size: 13px; }
@@ -619,6 +623,23 @@ function render() {
   $('#subtitle').textContent = branch.subtitle?.() ?? '';
   $('#gonfs').innerHTML = branch.id === 'games' ? sleevesBanner() + paintBanner() : '';
   tab.render($('#view'));
+  const key = `${branch.id}/${tab.id}`, fresh = key !== animKey, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  animKey = key;
+  $('#view').classList.toggle('anim', fresh && !calm);
+  if (fresh && !calm) countUp($('#view'));
+}
+let animKey;
+function countUp(root) {
+  root.querySelectorAll('.tile .v').forEach(v => {
+    const m = v.textContent.match(/^(\d+)(%?)$/), to = m && +m[1];
+    if (!m || to < 2) return;
+    const t0 = performance.now(), step = t => {
+      const k = Math.min(1, (t - t0) / 700);
+      v.textContent = Math.round(to * (1 - (1 - k) ** 3)) + m[2];
+      if (k < 1 && v.isConnected) requestAnimationFrame(step);
+    };
+    step(t0);
+  });
 }
 
 /* ---------- Журнал партий и оценки ---------- */
