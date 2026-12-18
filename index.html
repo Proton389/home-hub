@@ -133,7 +133,9 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 2px 12px; color: var(--muted); font-size: 14px; }
 .meta .spacer { flex: 1; }
 /* Гонфалон успехов с протекторами: бронза — часть игр, серебро — все «в первую очередь», золото — все игры с картами */
-.gonf { flex: none; width: 36px; height: 56px; margin-right: 4px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); transform-origin: 50% 0; transition: rotate .3s; }
+.gonfs { display: flex; gap: 10px; margin: 0 auto; align-self: center; }
+.gonfs:empty { display: none; }
+.gonf { flex: none; width: 36px; height: 56px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); transform-origin: 50% 0; transition: rotate .3s; }
 .gonf:hover { rotate: 4deg; }
 .gonf.bronze { --m1: #f0b985; --m2: #a8662e; --m3: #dca468; --m4: #6e3f1b; }
 .gonf.silver { --m1: #f7f9fc; --m2: #939eb0; --m3: #e1e7ef; --m4: #626d7d; }
@@ -392,6 +394,7 @@ html.tv .collapse { width: 34px; height: 34px; right: -17px; }
   <main>
     <div class="head">
       <div><h1 id="title"></h1><div class="muted" id="subtitle"></div></div>
+      <div class="gonfs" id="gonfs"></div>
       <nav class="tabs" id="tabs" aria-label="Вкладки раздела"></nav>
     </div>
     <div class="offline" id="offline" hidden></div>
@@ -614,6 +617,7 @@ function render() {
   computeStats();
   $('#title').textContent = branch.title;
   $('#subtitle').textContent = branch.subtitle?.() ?? '';
+  $('#gonfs').innerHTML = branch.id === 'games' ? sleevesBanner() + paintBanner() : '';
   tab.render($('#view'));
 }
 
@@ -1157,19 +1161,32 @@ document.addEventListener('click', e => {
   showRules(a.dataset.rules, list);
 });
 
-// Гонфалон: нет ни одной игры в протекторах — не показывается. gold > silver > bronze.
-function gonfalon() {
+// Гонфалон-знамя: tier — gold | silver | bronze; brush — добавить на щит кисточку (миниатюры)
+function gonf(kind, tier, hint, brush) {
+  const g = `url(#gonf-${kind})`;
+  return `<svg class="gonf ${tier}" viewBox="0 0 44 70" role="img" aria-label="${hint}"><title>${hint}</title>
+    <defs><linearGradient id="gonf-${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0"/><stop offset=".35"/><stop offset=".6"/><stop offset="1"/></linearGradient></defs>
+    <rect x="1" y="0" width="42" height="5" rx="2.5" fill="${g}"/>
+    <path d="M5,5 H39 V66 L22,54 L5,66 Z" fill="${g}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+    <path d="M9,9 H35 V58 L22,49 L9,58 Z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1"/>
+    <g transform="translate(12 15) scale(20 25)"><path d="M0,.1 Q.25,.1 .5,0 Q.75,.1 1,.1 L1,.7 C1,.88 .7,.95 .5,1 C.3,.95 0,.88 0,.7 Z" fill="${g}" stroke="rgba(0,0,0,.55)" stroke-width="1.4" vector-effect="non-scaling-stroke" style="filter:brightness(1.15)"/></g>
+    ${brush ? `<g transform="translate(15.5 19) scale(.55)" fill="none" stroke="rgba(0,0,0,.7)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></g>` : ''}
+  </svg>`;
+}
+// Протекторы: gold — все игры с картами в протекторах, silver — все «в первую очередь», bronze — хоть одна игра. Нет ни одной — знамени нет.
+function sleevesBanner() {
   const bare = db.games.filter(g => String(g[COL.cards] ?? '').trim()), isS = g => num(g[COL.sleeves]) === 1, firsts = db.games.filter(isFirst);
   const done = bare.filter(isS).length, tier = bare.length && done === bare.length ? 'gold' : firsts.length && firsts.every(isS) ? 'silver' : db.games.some(isS) ? 'bronze' : '';
-  if (!tier) return '';
   const hint = { gold: 'Золотой гонфалон: все игры с картами в протекторах', silver: 'Серебряный гонфалон: все игры «в первую очередь» в протекторах', bronze: 'Бронзовый гонфалон: часть игр уже в протекторах' }[tier] + ` (${done} из ${bare.length})`;
-  return `<svg class="gonf ${tier}" viewBox="0 0 44 70" role="img" aria-label="${hint}"><title>${hint}</title>
-    <defs><linearGradient id="gonf-m" x1="0" y1="0" x2="1" y2="1"><stop offset="0"/><stop offset=".35"/><stop offset=".6"/><stop offset="1"/></linearGradient></defs>
-    <rect x="1" y="0" width="42" height="5" rx="2.5" fill="url(#gonf-m)"/>
-    <path d="M5,5 H39 V66 L22,54 L5,66 Z" fill="url(#gonf-m)" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
-    <path d="M9,9 H35 V58 L22,49 L9,58 Z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1"/>
-    <g transform="translate(12 15) scale(20 25)"><path d="M0,.1 Q.25,.1 .5,0 Q.75,.1 1,.1 L1,.7 C1,.88 .7,.95 .5,1 C.3,.95 0,.88 0,.7 Z" fill="url(#gonf-m)" stroke="rgba(0,0,0,.55)" stroke-width="1.4" vector-effect="non-scaling-stroke" style="filter:brightness(1.15)"/></g>
-  </svg>`;
+  return tier ? gonf('s', tier, hint) : '';
+}
+// Покраска миниатюр: gold — все покрашены, silver — «новых» не осталось (все хотя бы в грунте), bronze — хоть одна покрашена.
+function paintBanner() {
+  const n = (m, k) => parseInt(m[k]) || 0, q = m => parseInt(m[MINI.count]) || 1, sum = f => db.minis.reduce((t, m) => t + f(m), 0);
+  const all = sum(q), painted = sum(m => n(m, MINI.painted)), clean = sum(m => Math.max(0, q(m) - n(m, MINI.primed) - n(m, MINI.painted)));
+  const tier = !all ? '' : painted === all ? 'gold' : !clean ? 'silver' : painted ? 'bronze' : '';
+  const hint = { gold: 'Золотой гонфалон: все миниатюры покрашены', silver: 'Серебряный гонфалон: «новых» миниатюр не осталось — все в грунте или покрашены', bronze: 'Бронзовый гонфалон: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
+  return tier ? gonf('p', tier, hint, true) : '';
 }
 
 function renderPicker(el) {
@@ -1188,7 +1205,7 @@ function renderPicker(el) {
       <label class="field opt"><span>Сортировка</span><select id="f-sort">${Object.entries(SORTS).map(([k, [title]]) => `<option value="${k}" ${k === F.sort ? 'selected' : ''}>${title}</option>`).join('')}</select></label>
       <button class="btn primary" id="random">${ICON.dice} Случайная игра</button>
     </div>
-    <div class="meta">${gonfalon()}<span id="count"></span><span class="spacer"></span>
+    <div class="meta"><span id="count"></span><span class="spacer"></span>
       <button class="btn sm" id="add-game">+ Добавить игру</button>
       <button class="btn ghost sm" id="reset">Сбросить фильтры</button>
       <button class="btn ghost sm" id="refresh">${ICON.refresh} Обновить данные из таблицы</button></div>
