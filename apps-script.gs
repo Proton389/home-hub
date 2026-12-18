@@ -462,14 +462,17 @@ function backupMonthly() {
 // Цены вишлиста: в «Ссылке» можно несколько ссылок на магазины (через пробел, запятую или с новой строки);
 // со страницы каждой берётся первая цена из разметки ("price": 3990), в «Цена» пишется самая низкая.
 // shortcut: цена берётся из первой «price» на странице — у магазина с другой разметкой не найдётся (цена останется прежней), тогда нужен свой разбор.
-function pageMinPrice(links) {
+function pageMinPrice(links, name) {
   var best = null;
   String(links || '').split(/[\s,;]+/).forEach(function (u) {
     if (!/^https?:\/\//i.test(u)) return;
     try {
-      var m = UrlFetchApp.fetch(u, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } }).getContentText().match(/"price"\s*:\s*"?(\d+(?:\.\d+)?)"?/);
+      var res = UrlFetchApp.fetch(u, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'ru-RU,ru;q=0.9' } });
+      var html = res.getContentText();
+      var m = html.match(/"price"\s*:\s*"?(\d+(?:\.\d+)?)"?/) || html.match(/itemprop="price"[^>]*content="(\d+(?:\.\d+)?)"/) || html.match(/product:price:amount"[^>]*content="(\d+(?:\.\d+)?)"/);
       if (m && +m[1] > 0 && (best === null || +m[1] < best)) best = +m[1];
-    } catch (err) { /* магазин недоступен — пропускаем */ }
+      if (!m) Logger.log('«' + name + '»: цена не найдена, ' + u + ' (код ' + (res.getResponseCode ? res.getResponseCode() : '?') + ', ' + html.length + ' симв.)');
+    } catch (err) { Logger.log('«' + name + '»: ' + u + ' — ' + err.message); }
   });
   return best;
 }
@@ -481,7 +484,7 @@ function updateWishPrices() {
     var v = sheet.getDataRange().getDisplayValues(), h = v[0], today = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd.MM.yyyy');
     var li = h.indexOf('Ссылка'), pi = h.indexOf('Цена'), di = h.indexOf('Цена обновлена');
     for (var k = 1; k < v.length; k++) {
-      var price = pageMinPrice(v[k][li]);
+      var price = pageMinPrice(v[k][li], v[k][h.indexOf('Название')]);
       if (price === null) continue;
       sheet.getRange(k + 1, pi + 1).setValue(price);
       sheet.getRange(k + 1, di + 1).setValue(today);
