@@ -146,7 +146,6 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game.first { border-color: var(--accent); animation: pulse 2.2s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) { .game.first { animation: none; } }
-.game .cover-thumb { transition: transform .12s; }
 .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .game h3 { font-size: 16px; }
 .ext { flex: none; color: var(--muted); padding: 2px; border-radius: 6px; }
@@ -923,15 +922,16 @@ const cardsNote = g => {
   return t ? ` · ${esc(t)}` : '';
 };
 
-// Лёгкий наклон миниатюры за курсором — только там, где есть мышь
+// Лёгкий наклон карточки игры за курсором — только там, где есть мышь; в окне «Подробнее» не нужен
 if (matchMedia('(hover: hover)').matches) {
+  const card = e => e.target.closest?.('#view .game');
   document.addEventListener('pointermove', e => {
-    const t = e.target.closest?.('.game .cover-thumb');
-    if (!t) return;
-    const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    t.style.transform = `perspective(200px) rotateX(${-y * 30}deg) rotateY(${x * 30}deg) scale(1.1)`;
+    const c = card(e);
+    if (!c) return;
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    c.style.transform = `perspective(700px) rotateX(${-y * 10}deg) rotateY(${x * 10}deg) translateY(-2px)`;
   });
-  document.addEventListener('pointerout', e => { if (e.target.matches?.('.game .cover-thumb')) e.target.style.transform = ''; });
+  document.addEventListener('pointerout', e => { const c = card(e); if (c && !c.contains(e.relatedTarget)) c.style.transform = ''; });
 }
 
 function gameCard(g) {
