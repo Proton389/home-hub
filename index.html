@@ -931,6 +931,7 @@ function showGame(g) {
     <div class="field"><span>Оценки${r ? ` · средняя ${r.avg.toFixed(1)} из 5` : ''}</span>
       <div class="ratings">${ratingRows || '<span class="muted">Оценить игру смогут те, кто в неё сыграл: запишите партию — и здесь появятся игроки.</span>'}</div>
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
+    ${gamePhotosStrip(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
   </div>`;
   $('#close').onclick = () => d.close();
@@ -941,7 +942,11 @@ function showGame(g) {
     const v = +b.dataset.rate, cur = ratingOf(name)?.by.get(norm(b.dataset.player)) ?? 0;
     rate(name, b.dataset.player, v === cur ? 0 : v);
   };
-  d.onclick = e => { if (e.target === d) d.close(); };
+  d.onclick = e => {
+    const ph = e.target.closest('[data-gallery-game]');
+    if (ph) return openGallery('', +ph.dataset.i, ph.dataset.galleryGame);
+    if (e.target === d) d.close();
+  };
   d.onclose = () => { openGame = null; };
   if (!d.open) d.showModal();
 }
@@ -1352,6 +1357,13 @@ async function uploadPhotos(id, files) {
     render();
   }
 }
+// Полоска в окне игры: последние снимки из всех партий этой игры; нажатие открывает просмотр всех
+function gamePhotosStrip(name) {
+  const list = gamePhotos(name);
+  if (!list.length) return '';
+  return `<div class="field"><span>Фото партий · ${list.length}</span><div class="log-photos">${list.slice(0, 6).map((p, k) =>
+    `<button class="photo-thumb" data-gallery-game="${esc(name)}" data-i="${k}" aria-label="Фото ${k + 1} из ${list.length}"><img loading="lazy" src="${photoUrl(p[PHOTO.file], 200)}" alt=""></button>`).join('')}</div></div>`;
+}
 const photoUrl = (file, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(file)}&sz=w${w}`;
 function photosBlock(e) {
   const id = String(e[LOG.id] ?? '');
@@ -1361,11 +1373,19 @@ function photosBlock(e) {
     (list.length < PHOTO_MAX ? `<label class="btn ghost sm log-add">+ фото<input type="file" accept="image/*" multiple hidden data-photo="${esc(id)}"></label>` : '');
 }
 // Просмотр фото партии: горизонтальная прокрутка с «прилипанием» (на телефоне — свайп), стрелки и ←/→ на компьютере
-const galleryPhotos = () => db.photos.filter(p => String(p[PHOTO.id]) === $('#gallery').dataset.id);
+// Фото всех партий игры, сначала самых свежих партий
+function gamePhotos(name) {
+  const rank = new Map(db.log.filter(e => norm(e[LOG.game]) === norm(name)).sort((a, b) => (parseDate(b[LOG.date]) ?? 0) - (parseDate(a[LOG.date]) ?? 0))
+    .map((e, k) => [String(e[LOG.id]), k]));
+  return db.photos.filter(p => rank.has(String(p[PHOTO.id]))).sort((a, b) => rank.get(String(a[PHOTO.id])) - rank.get(String(b[PHOTO.id])));
+}
+// Окно открыто либо на фото одной партии (data-id), либо на фото всей игры (data-game)
+const galleryPhotos = () => { const g = $('#gallery').dataset; return g.game ? gamePhotos(g.game) : db.photos.filter(p => String(p[PHOTO.id]) === g.id); };
 const galleryAt = () => { const t = $('#gallery .gal-track'); return t ? Math.round(t.scrollLeft / t.clientWidth) : 0; };
-function openGallery(id, i = 0) {
+function openGallery(id, i = 0, game = '') {
   const g = $('#gallery');
   g.dataset.id = id;
+  g.dataset.game = game;
   drawGallery(i);
   if (!g.open) g.showModal();
   const t = g.querySelector('.gal-track');
@@ -1398,6 +1418,7 @@ $('#gallery').addEventListener('click', async e => {
   db.photos.splice(at, 1);
   drawGallery(Math.min(i, galleryPhotos().length - 1));
   render();
+  if (openGame && $('#dialog').open) showGame(openGame);
   if (!await send(() => ({ op: 'unphoto', id, file: p[PHOTO.file] }), 'Фото удалено')) { db.photos.splice(at, 0, p); render(); if ($('#gallery').open) drawGallery(i); }
 });
 $('#gallery').addEventListener('keydown', e => {
