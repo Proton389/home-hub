@@ -108,6 +108,12 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .stats-len { margin: 10px 0 6px; }
 .stats-len .chip { --c: var(--accent); padding: 5px 10px; font-size: 12px; }
 /* Плавное заполнение полос и счётчиков: только при заходе на вкладку, не при каждой перерисовке */
+/* Карточка миниатюры: заливка снизу вверх по доле покрашенных; все покрашены — зеленоватый фон и кляксы краски */
+@property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@keyframes fillup { from { --p: 0%; } }
+.mini { --tint: color-mix(in srgb, var(--accent) 16%, var(--surface)); background: linear-gradient(to top, var(--tint) var(--p), var(--surface) var(--p)); }
+.anim .mini { animation: fillup .9s ease-out; }
+.mini.done { --tint: color-mix(in srgb, #3fa66a 14%, var(--surface)); border-color: color-mix(in srgb, #3fa66a 45%, var(--border)); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'><g opacity='.3'><g fill='%23e5484d'><circle cx='28' cy='26' r='15'/><circle cx='50' cy='16' r='5'/><circle cx='14' cy='48' r='4'/><circle cx='46' cy='44' r='3'/><path d='M22 38q-3 18 0 24q4-6 0-24z'/></g><g fill='%233b82f6'><circle cx='168' cy='38' r='17'/><circle cx='148' cy='20' r='4'/><circle cx='186' cy='64' r='5'/><circle cx='150' cy='54' r='3'/><path d='M174 52q-3 16 1 22q4-7-1-22z'/></g><g fill='%23f5b301'><circle cx='112' cy='96' r='14'/><circle cx='132' cy='106' r='5'/><circle cx='92' cy='108' r='4'/><circle cx='126' cy='84' r='3'/></g><g fill='%23a855f7'><circle cx='40' cy='100' r='9'/><circle cx='56' cy='108' r='3'/><circle cx='24' cy='112' r='3'/></g></g></svg>") center / cover no-repeat, var(--tint); }
 @keyframes grow { from { width: 0; } }
 .anim .bar, .anim .top-bar i, .anim .rate i b { animation: grow .8s ease-out; }
 .tile .v { font-variant-numeric: tabular-nums; }
@@ -1925,7 +1931,7 @@ function renderMinis(el) {
     ${minisUI.game ? `<div class="muted" style="margin-bottom:10px">Игра: <b>${esc(minisUI.game)}</b> <button class="btn sm ghost" data-clear-game>✕ Показать все игры</button></div>` : ''}
     <input type="file" id="mini-file" accept="image/*" hidden>
     <div id="mini-list"></div>`;
-  const card = m => `<div class="card">
+  const card = m => `<div class="card mini${n(m, MINI.painted) >= qty(m) ? ' done' : ''}" style="--p:${Math.min(100, n(m, MINI.painted) / qty(m) * 100)}%">
       ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box]].filter(Boolean).join(' · '))}</div>
