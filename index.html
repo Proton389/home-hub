@@ -111,7 +111,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 /* Карточка миниатюры: заливка снизу вверх по доле покрашенных; все покрашены — зеленоватый фон и кляксы краски */
 @property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @keyframes fillup { from { --p: 0%; } }
-:root { --blot: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMinYMax meet'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g fill='%2399aaa4' opacity='.4' transform='translate(46 76) scale(1.15)'><use href='%23s'/></g></svg>"); --blots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g opacity='.3'><g fill='%23e5484d' transform='translate(36 34) rotate(0) scale(0.7)'><use href='%23s'/></g><g fill='%233b82f6' transform='translate(162 46) rotate(140) scale(0.75)'><use href='%23s'/></g><g fill='%23f5b301' transform='translate(112 94) rotate(60) scale(0.6)'><use href='%23s'/></g><g fill='%23a855f7' transform='translate(40 100) rotate(200) scale(0.5)'><use href='%23s'/></g></g></svg>"); }
+:root { --blot: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMinYMax meet'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g fill='%2399aaa4' opacity='.3' transform='translate(46 76) scale(1.0)'><use href='%23s'/></g></svg>"); --blots: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'><defs><g id='s'><path d='M0,-16C3,-18 4,-28 8,-30C12,-32 15,-28 13,-22C12,-17 16,-14 20,-15C26,-17 28,-12 24,-8C20,-4 24,0 30,2C36,4 36,10 30,12C24,13 20,14 18,18C16,24 18,30 14,34C10,36 6,32 6,26C5,20 0,20 -4,22C-10,24 -14,30 -20,28C-26,26 -22,20 -18,14C-14,8 -22,6 -28,4C-34,2 -32,-6 -26,-8C-20,-10 -14,-16 -18,-24C-20,-30 -14,-34 -10,-28C-6,-22 -4,-16 0,-16Z'/><ellipse cx='-37' cy='-14' rx='5' ry='3' transform='rotate(-25 -37 -14)'/><circle cx='36' cy='-22' r='3'/><ellipse cx='38' cy='24' rx='4' ry='3'/><circle cx='22' cy='40' r='2.5'/></g></defs><g opacity='.3'><g fill='%23e5484d' transform='translate(36 34) rotate(0) scale(0.7)'><use href='%23s'/></g><g fill='%233b82f6' transform='translate(162 46) rotate(140) scale(0.75)'><use href='%23s'/></g><g fill='%23f5b301' transform='translate(112 94) rotate(60) scale(0.6)'><use href='%23s'/></g><g fill='%23a855f7' transform='translate(40 100) rotate(200) scale(0.5)'><use href='%23s'/></g></g></svg>"); }
 .mini { --tint: color-mix(in srgb, #3fa66a 22%, var(--surface)); background: linear-gradient(to top, var(--tint) var(--p), var(--surface) var(--p)); }
 .anim .mini { animation: fillup .9s ease-out; }
 .mini.done { --tint: color-mix(in srgb, #3fa66a 14%, var(--surface)); border-color: color-mix(in srgb, #3fa66a 45%, var(--border)); background: var(--blots) center / cover no-repeat, var(--tint); }
@@ -161,7 +161,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 /* Игра целиком в протекторах — карточка-башенный щит (форма в #shield): стальная кайма — фон, внутри плашка ::before той же формы */
 .game.sleeved { position: relative; border: 0; border-radius: 0; padding: 38px 28px 58px; background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: url(#shield); transition: background-position .8s, transform .15s; }
 .game.sleeved:hover { background-position: 100% 100%; }
-.game.sleeved::before { content: ""; position: absolute; inset: 3px; clip-path: url(#shield); transition: background-position .8s;
+.game.sleeved::before { content: ""; position: absolute; z-index: -1; inset: 3px; clip-path: url(#shield); transition: background-position .8s;
   background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,var(--sheen, .22)) 50%, transparent 62%) 100% 0 / 260% 100% no-repeat,
     linear-gradient(160deg, color-mix(in srgb, var(--plate, var(--surface)) 80%, #9aa6b8), var(--plate, var(--surface)) 45%, color-mix(in srgb, var(--plate, var(--surface)) 84%, #8793a6)); }
 .game.sleeved:hover::before { background-position: 0 0, 0 0; }
@@ -175,6 +175,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
+.game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted { isolation: isolate; }
 .game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted, .game.board, .dialog-body.board, .game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
 .game.shame::after, .dialog-body.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M100 0L0.0 0.0M100 0L7.6 38.3M100 0L29.3 70.7M100 0L61.7 92.4M100 0L100.0 100.0M70.0 0.0Q76.3 4.7 72.3 11.5M72.3 11.5Q79.9 13.4 78.8 21.2M78.8 21.2Q86.6 20.1 88.5 27.7M88.5 27.7Q95.3 23.7 100.0 30.0M45.0 0.0Q56.6 8.6 49.2 21.0M49.2 21.0Q63.2 24.6 61.1 38.9M61.1 38.9Q75.4 36.8 79.0 50.8M79.0 50.8Q91.4 43.4 100.0 55.0M20.0 0.0Q36.9 12.6 26.1 30.6M26.1 30.6Q46.5 35.7 43.4 56.6M43.4 56.6Q64.3 53.5 69.4 73.9M69.4 73.9Q87.4 63.1 100.0 80.0M0.0 0.0Q21.1 15.7 7.6 38.3M7.6 38.3Q33.1 44.7 29.3 70.7M29.3 70.7Q55.3 66.9 61.7 92.4M61.7 92.4Q84.3 78.9 100.0 100.0' fill='none' stroke='%23a3abb8' stroke-width='.9' opacity='.75'/></svg>") right top / 84px 84px no-repeat,
@@ -192,7 +193,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game.board { border: 0; border-radius: 0; padding: 22px 26px; }
 .dialog-body.board { --c: 24px; padding: 26px; }
 .game.board:hover { background-position: 100% 100%; }
-.game.board::before, .dialog-body.board::before { content: ""; position: absolute; inset: 3px; --c: 23px; clip-path: polygon(0 var(--c), var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c))); background: linear-gradient(160deg, color-mix(in srgb, var(--plate, var(--surface)) 88%, #d9b57a), var(--plate, var(--surface)) 45%, color-mix(in srgb, var(--plate, var(--surface)) 90%, #86592a)); }
+.game.board::before, .dialog-body.board::before { content: ""; position: absolute; z-index: -1; inset: 3px; --c: 23px; clip-path: polygon(0 var(--c), var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c))); background: linear-gradient(160deg, color-mix(in srgb, var(--plate, var(--surface)) 88%, #d9b57a), var(--plate, var(--surface)) 45%, color-mix(in srgb, var(--plate, var(--surface)) 90%, #86592a)); }
 .dialog-body .game.board { --plate: var(--surface-2); }
 .game.board > *, .dialog-body.board > * { position: relative; }
 /* Редкость по оценке: «редкая» — золото, «легендарная» — алмаз; рамка перекрашивается, форма (щит, пунктир, пульсация) остаётся */
@@ -208,6 +209,11 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .dialog-body:is(.rare, .diamond):not(.sleeved, .bare, .board, .first) { border: 2px solid var(--tier); border-radius: 17px; padding: 20px; }
 .dialog-body.diamond:not(.sleeved, .bare, .board, .first) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; }
 .dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
+.game.forgot:is(.rare, .diamond), .dialog-body.forgot:is(.rare, .diamond) { filter: sepia(.12) saturate(.95); }  /* золото и алмаз не должны тускнеть */
+.game.forgot.dacha, .dialog-body.forgot.dacha { filter: none; }  /* картон уже жёлто-коричневый: сепия сделала бы кашу */
+.game.forgot.dacha::after, .dialog-body.forgot.dacha::after { background: linear-gradient(225deg, transparent 50%, rgba(110,75,15,.4) 50%) right top / 24px 24px no-repeat; box-shadow: none; }
+:is(.rare, .diamond) > .film::before { display: none; }  /* у звёздочек свой проблеск — два сразу не нужны */
+.dacha > .blots { opacity: .6; }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
 /* Новинка: плёнка закрытой коробки — глянцевые блики, складки, кромка плёнки и проблеск */
@@ -217,18 +223,27 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
     repeating-linear-gradient(63deg, transparent 0 22px, rgba(255,255,255,.13) 22px 23px, transparent 23px 59px),
     repeating-linear-gradient(-28deg, transparent 0 35px, rgba(255,255,255,.11) 35px 36px, transparent 36px 81px);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.48), inset 0 0 18px rgba(180,215,255,.3), inset 0 0 0 3px rgba(80,120,170,.12); }
+/* Светлая тема: белая плёнка на белом не видна — тот же глянец, но с холодными тенями и тёмной кромкой; алмазная кромка темнее */
+@media (prefers-color-scheme: light) {
+  .game > .film, .dialog-body > .film { background: linear-gradient(112deg, transparent 12%, rgba(255,255,255,.7) 20%, rgba(255,255,255,.2) 26%, transparent 30%, transparent 51%, rgba(255,255,255,.45) 56%, transparent 62%),
+      linear-gradient(160deg, rgba(90,140,200,.2), transparent 41%, rgba(90,140,200,.16)),
+      repeating-linear-gradient(63deg, transparent 0 22px, rgba(70,110,160,.16) 22px 23px, transparent 23px 59px),
+      repeating-linear-gradient(-28deg, transparent 0 35px, rgba(70,110,160,.12) 35px 36px, transparent 36px 81px);
+    box-shadow: inset 0 0 0 1px rgba(70,110,160,.45), inset 0 0 18px rgba(110,160,220,.3); }
+  .game.diamond, .dialog-body.diamond { --iri: linear-gradient(120deg, #8fd0ff, #c3b3ff, #f2f6ff, #7fb6f0, #d6c8ff, #8fd0ff); }
+}
 .film::before { content: ""; position: absolute; inset: 0 -60%; translate: -100%; animation: glint 4s ease-in-out infinite;
   background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%); }
 @media (prefers-reduced-motion: reduce) { .film::before { animation: none; } }
 .diamond .sparks i { background: radial-gradient(circle, #fff 0 18%, #c6efff 19%, #4fc3ff); }
 .diamond .sparks::before { background: linear-gradient(105deg, transparent 42%, rgba(200,240,255,.45) 50%, transparent 58%); }
 /* Игра лежит на даче: картонная коробка для перевозки — крафтовый оттенок, гофра, полоса скотча сверху */
-.game > .box, .dialog-body > .box { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+.game > .box, .dialog-body > .box { position: absolute; z-index: -1; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
   background: linear-gradient(to bottom, rgba(228,200,150,.62) 0 14px, rgba(120,88,40,.35) 14px 15px, transparent 15px),
     repeating-linear-gradient(90deg, transparent 0 6px, rgba(90,60,25,.09) 6px 7px),
     color-mix(in srgb, #b8864b 36%, transparent);
   box-shadow: inset 0 0 0 1px rgba(120,88,40,.5), inset 0 0 22px rgba(90,60,25,.25); }
-.game > .blots, .dialog-body > .blots { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: var(--blot) left bottom / 100% 100% no-repeat; }
+.game > .blots, .dialog-body > .blots { position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--blot) left bottom / 100% 100% no-repeat; }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
