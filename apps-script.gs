@@ -11,8 +11,8 @@ var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'О
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена'];  // что хотим купить; «Голоса» — число от 0 до 10
-var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'Статус', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
-var MINI_STATUSES = ['Не грунтована', 'Грунтована', 'Покрашена'];
+var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'Покрашено', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
+// «В грунте» и «Покрашено» — сколько фигурок сейчас на этом этапе; чистые = «Количество» − эти два (отдельно не хранятся)
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -31,6 +31,7 @@ function doGet() {
     data.photos = readNamed(ss, PHOTOS_SHEET);
     data.sleeves = readNamed(ss, SLEEVES_SHEET);
     data.wishlist = readNamed(ss, WISH_SHEET);
+    migrateMinis(ss);
     data.minis = readNamed(ss, MINI_SHEET);
     return json(data);
   } catch (err) {
@@ -133,19 +134,25 @@ function doPost(e) {
       return json({ ok: true, file: file.getId() });
     }
     if (req.op === 'miniAdd') {  // новая миниатюра; фото (JPEG в base64) необязательно
+      var mg = req.primed || 0, mp = req.painted || 0;
       if (!text(req.name, 200) || !text(req.game, 200, true) || !text(req.box, 100, true) || !text(req.data, 3000000, true) ||
-          !(req.count >= 1 && req.count <= 999 && req.count % 1 === 0) || MINI_STATUSES.indexOf(req.status) < 0) return bad;
+          !(req.count >= 1 && req.count <= 999) || [req.count, mg, mp].some(function (n) { return n % 1 !== 0 || n < 0; }) || mg + mp > req.count) return bad;
       lock.waitLock(20000);
       var mid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mf = req.data ? saveJpeg(req.data, 'mini_' + mid + '.jpg').getId() : '';
-      getOrCreate(ss, MINI_SHEET, MINI_COLS).appendRow([mid, safe(req.name.trim()), safe(req.game.trim()), safe(req.box.trim()), req.count, req.status, mf]);
+      var msh = getOrCreate(ss, MINI_SHEET, MINI_COLS), mrow = { 'ID': mid, 'Название': safe(req.name.trim()), 'Игра': safe(req.game.trim()), 'Коробка': safe(req.box.trim()), 'Количество': req.count, 'В грунте': mg, 'Покрашено': mp, 'Файл': mf };
+      msh.appendRow(msh.getRange(1, 1, 1, msh.getLastColumn()).getDisplayValues()[0].map(function (h) { return h in mrow ? mrow[h] : ''; }));
       return json({ ok: true, id: mid, file: mf });
     }
-    if (req.op === 'miniStatus') {
-      if (!text(req.id, 40) || MINI_STATUSES.indexOf(req.status) < 0) return bad;
+    if (req.op === 'miniStep') {  // одна фигурка на шаг вперёд: чистая → в грунте (to = 'prime'), в грунте → покрашена ('paint')
+      if (!text(req.id, 40) || ['prime', 'paint'].indexOf(req.to) < 0) return bad;
       lock.waitLock(20000);
       var ms = ss.getSheetByName(MINI_SHEET), mr = ms && findRow(ms, ['ID'], [req.id]);
       if (!mr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
-      ms.getRange(mr, ms.getRange(1, 1, 1, ms.getLastColumn()).getDisplayValues()[0].indexOf('Статус') + 1).setValue(req.status);
+      var mh = ms.getRange(1, 1, 1, ms.getLastColumn()).getDisplayValues()[0], mv = ms.getRange(mr, 1, 1, mh.length).getDisplayValues()[0];
+      var mn = function (h) { return parseInt(mv[mh.indexOf(h)], 10) || 0; }, mc = mn('Количество'), mgr = mn('В грунте'), mpa = mn('Покрашено');
+      if (req.to === 'prime' ? mc - mgr - mpa < 1 : mgr < 1) return json({ error: 'Для этого шага нет фигурок — обновите страницу' });
+      ms.getRange(mr, mh.indexOf('В грунте') + 1).setValue(req.to === 'prime' ? mgr + 1 : mgr - 1);
+      if (req.to === 'paint') ms.getRange(mr, mh.indexOf('Покрашено') + 1).setValue(mpa + 1);
       return json({ ok: true });
     }
     if (req.op === 'miniDelete') {  // строка и фото на Диске (в корзину)
@@ -153,7 +160,7 @@ function doPost(e) {
       lock.waitLock(20000);
       var md = ss.getSheetByName(MINI_SHEET), mdr = md && findRow(md, ['ID'], [req.id]);
       if (!mdr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
-      var mdf = md.getRange(mdr, MINI_COLS.indexOf('Файл') + 1).getDisplayValues()[0][0];
+      var mdf = md.getRange(mdr, md.getRange(1, 1, 1, md.getLastColumn()).getDisplayValues()[0].indexOf('Файл') + 1).getDisplayValues()[0][0];
       if (mdf) trashFile(mdf);
       md.deleteRow(mdr);
       return json({ ok: true });
@@ -204,6 +211,22 @@ function doPost(e) {
     return json({ error: String(err.message || err) });
   } finally {
     if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+// Лист «Миниатюры» был с одним столбцом «Статус»: переводим на счётчики (один раз, когда нет столбца «В грунте»)
+// shortcut: без блокировки — раз и для одного пользователя; если когда-нибудь будет много правок одновременно, перенести под LockService
+function migrateMinis(ss) {
+  var sh = ss.getSheetByName(MINI_SHEET);
+  if (!sh || !sh.getLastRow() || sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].indexOf('В грунте') >= 0) return;
+  getOrCreate(ss, MINI_SHEET, MINI_COLS);
+  var v = sh.getDataRange().getDisplayValues(), h = v[0], st = h.indexOf('Статус');
+  if (st < 0) return;
+  for (var r = 1; r < v.length; r++) {
+    var n = parseInt(v[r][h.indexOf('Количество')], 10) || 1;
+    sh.getRange(r + 1, h.indexOf('В грунте') + 1).setValue(v[r][st] === 'Грунтована' ? n : 0);
+    sh.getRange(r + 1, h.indexOf('Покрашено') + 1).setValue(v[r][st] === 'Покрашена' ? n : 0);
+    sh.getRange(r + 1, st + 1).setValue('');
   }
 }
 
