@@ -1791,7 +1791,7 @@ function miniNote(name) {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name));
   if (!own.length) return '';
   const all = own.reduce((t, m) => t + (parseInt(m[MINI.count]) || 1), 0), done = own.reduce((t, m) => t + (parseInt(m[MINI.painted]) || 0), 0);
-  return `<div class="muted" style="margin-top:8px"><a href="#/minis/list" data-mini-game="${esc(name)}" title="Открыть миниатюры этой игры">🎨 ${done >= all ? `Все миниатюры покрашены (${all})` : `Миниатюры: покрашено ${done} из ${all}`}</a></div>`;
+  return `<div class="muted" style="margin-top:8px"><a href="#/minis/list" data-mini-game="${esc(name)}" title="Открыть миниатюры этой игры">🎨 ${done >= all ? `Все миниатюры покрашены` : `Миниатюры: покрашено ${done} из ${all}`}</a></div>`;
 }
 document.addEventListener('click', e => {  // раздел «Миниатюры» откроется уже с фильтром по игре
   const a = e.target.closest('[data-mini-game]');
