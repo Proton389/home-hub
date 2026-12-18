@@ -1074,9 +1074,12 @@ function gameFacts(g) {
     <div class="badges">${COL.types.map((t, i) => num(g[t]) === 1 ? `<span class="badge t${i}">${esc(typeLabel(t))}</span>` : '').join('')}${marksOf(g).map(m => `<span class="badge mark${MARKS.indexOf(m)}">${m}</span>`).join('')}</div>`;
 }
 
+// В столбце «карты» пусто или 0 — карт в игре нет
+const hasCards = g => { const c = String(g[COL.cards] ?? '').trim(); return c !== '' && c !== '0'; };
+
 // Тихая приписка у «Партий» в окне «Подробнее»: « · карты: 110 шт. 56×87, в протекторах»; нет данных — ничего
 const cardsNote = g => {
-  const c = String(g[COL.cards] ?? '').trim(), t = [c && `карты: ${c}`, num(g[COL.sleeves]) === 1 && 'в протекторах'].filter(Boolean).join(', ');
+  const c = hasCards(g) ? String(g[COL.cards]).trim() : '', t = [c && `карты: ${c}`, num(g[COL.sleeves]) === 1 && 'в протекторах'].filter(Boolean).join(', ');
   return t ? ` · ${esc(t)}` : '';
 };
 
@@ -1107,7 +1110,7 @@ function tierOf(g) {
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
+  return { sleeved, bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const filmHtml = '<span class="film"></span>';  // «Новинка»: плёнка закрытой коробки
@@ -1364,7 +1367,7 @@ function gonf(kind, tier, hint, glyph) {
 }
 // Протекторы: gold — все игры с картами в протекторах, silver — все «в первую очередь», bronze — хоть одна игра. Нет ни одной — знамени нет.
 function sleevesBanner() {
-  const bare = db.games.filter(g => String(g[COL.cards] ?? '').trim()), isS = g => num(g[COL.sleeves]) === 1, firsts = db.games.filter(isFirst);
+  const bare = db.games.filter(hasCards), isS = g => num(g[COL.sleeves]) === 1, firsts = db.games.filter(isFirst);
   const done = bare.filter(isS).length, tier = bare.length && done === bare.length ? 'gold' : firsts.length && firsts.every(isS) ? 'silver' : db.games.some(isS) ? 'bronze' : '';
   const hint = { gold: 'Золото: все игры с картами в протекторах', silver: 'Серебро: все игры «в первую очередь» в протекторах', bronze: 'Бронза: часть игр уже в протекторах' }[tier] + ` (${done} из ${bare.length})`;
   return tier ? gonf('s', tier, hint) : '';
