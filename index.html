@@ -398,7 +398,7 @@ const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревнова�
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
-const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена', priced: 'Цена обновлена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
+const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', status: 'Статус', file: 'Файл' };  // лист «Миниатюры»
 const MINI_ST = ['Не грунтована', 'Грунтована', 'Покрашена'];  // как в apps-script.gs
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
@@ -1861,7 +1861,7 @@ function renderWishlist(el) {
   el.innerHTML = `
     <form class="card add-row" id="add-wish">
       <input name="game" placeholder="Название игры" required aria-label="Название игры">
-      <input name="link" placeholder="Ссылки на магазины через пробел (необязательно)" aria-label="Ссылки на магазины" style="flex:1 1 220px">
+      <input name="link" placeholder="Ссылка (необязательно)" aria-label="Ссылка" style="flex:1 1 220px">
       <input name="note" placeholder="Комментарий, например «со всеми допами»" aria-label="Комментарий" style="flex:1 1 220px">
       <button class="btn primary">Добавить в вишлист</button>
     </form>
@@ -1872,7 +1872,7 @@ function renderWishlist(el) {
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
         <input class="wish-note" data-note="${i}" value="${esc(w[WISH.note] ?? '')}" maxlength="200" placeholder="Комментарий" aria-label="Комментарий" style="width:100%;margin:0 0 8px">
-        <div class="counter" style="justify-content:flex-start"><span class="flame" style="--f:${v / 10}" title="Насколько желанна игра"><b>${v}</b></span><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button>${num(w[WISH.price]) > 0 ? `<span class="muted" style="margin-left:auto" title="Самая низкая цена в магазинах из ссылок, обновлено ${esc(w[WISH.priced])}">≈ ${Math.round(num(w[WISH.price])).toLocaleString('ru-RU')} ₽</span>` : ''}</div></div>`;
+        <div class="counter" style="justify-content:flex-start"><span class="flame" style="--f:${v / 10}" title="Насколько желанна игра"><b>${v}</b></span><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button><label class="muted" style="margin-left:auto;display:flex;align-items:center;gap:6px" title="Примерная цена — вводится вручную">≈ <input class="wish-price" data-price="${i}" inputmode="numeric" value="${num(w[WISH.price]) > 0 ? esc(w[WISH.price]) : ''}" placeholder="цена" aria-label="Примерная цена, ₽" style="width:90px"> ₽</label></div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
     e.preventDefault();
@@ -1883,10 +1883,11 @@ function renderWishlist(el) {
     render();
   };
   $('#wish-list').onchange = e => {
-    const w = db.wishlist[e.target.dataset.note];
+    const t = e.target, w = db.wishlist[t.dataset.note ?? t.dataset.price];
     if (!w) return;
-    w[WISH.note] = e.target.value.trim();
-    save('wishlist', 'Комментарий сохранён');
+    if (t.dataset.price !== undefined) w[WISH.price] = num(t.value) > 0 ? String(Math.round(num(t.value))) : '';
+    else w[WISH.note] = t.value.trim();
+    save('wishlist', 'Сохранено');
   };
   $('#wish-list').onclick = e => {
     const vote = e.target.closest('[data-vote]'), got = e.target.closest('[data-got]'), pre = e.target.closest('[data-pre]'), del = e.target.closest('[data-del]');

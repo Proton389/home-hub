@@ -10,7 +10,7 @@ var LOG_SHEET = 'Журнал', LOG_SCORES = 'Очки', LOG_COLS = ['ID', 'Да
 var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'Оценка'];
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
-var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена', 'Цена обновлена'];  // что хотим купить; «Голоса» — число от 0 до 10
+var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена'];  // что хотим купить; «Голоса» — число от 0 до 10
 var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'Статус', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
 var MINI_STATUSES = ['Не грунтована', 'Грунтована', 'Покрашена'];
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
@@ -189,12 +189,12 @@ function doPost(e) {
     if (WRITABLE.indexOf(req.key) < 0 || !validRows(req.rows)) return bad;
     lock.waitLock(20000);  // два сохранения одновременно не перемешаются
     var own = { sleeves: [SLEEVES_SHEET, SLEEVE_COLS], wishlist: [WISH_SHEET, WISH_COLS] }[req.key];
-    if (req.key === 'wishlist') {  // голоса меняет только wishVote, цену — updateWishPrices: у страницы, сохраняющей список, они могли устареть
+    if (req.key === 'wishlist') {  // голоса меняет только wishVote: у страницы, сохраняющей список, они могли устареть
       var had = {};
       readNamed(ss, WISH_SHEET).forEach(function (w) { had[norm(w['Название'])] = w; });
       req.rows.forEach(function (w) {
         var old = had[norm(w['Название'])] || {};
-        ['Голоса', 'Цена', 'Цена обновлена'].forEach(function (c) { w[c] = old[c] || ''; });
+        w['Голоса'] = old['Голоса'] || '';
       });
     }
     writeSheet(own ? getOrCreate(ss, own[0], own[1]) : sheetById(ss, SHEETS[req.key]), req.rows);
@@ -458,43 +458,6 @@ function backupMonthly() {
   while (it.hasNext()) files.push(it.next());
   files.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
   files.slice(BACKUP_KEEP).forEach(function (f) { f.setTrashed(true); });
-}
-// Цены вишлиста: в «Ссылке» можно несколько ссылок на магазины (через пробел, запятую или с новой строки);
-// со страницы каждой берётся первая цена из разметки ("price": 3990), в «Цена» пишется самая низкая.
-// shortcut: цена берётся из первой «price» на странице — у магазина с другой разметкой не найдётся (цена останется прежней), тогда нужен свой разбор.
-function pageMinPrice(links, name) {
-  var best = null;
-  String(links || '').split(/[\s,;]+/).forEach(function (u) {
-    if (!/^https?:\/\//i.test(u)) return;
-    try {
-      var res = UrlFetchApp.fetch(u, { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept-Language': 'ru-RU,ru;q=0.9' } });
-      var html = res.getContentText();
-      var m = html.match(/"price"\s*:\s*"?(\d+(?:\.\d+)?)"?/) || html.match(/itemprop="price"[^>]*content="(\d+(?:\.\d+)?)"/) || html.match(/product:price:amount"[^>]*content="(\d+(?:\.\d+)?)"/);
-      if (m && +m[1] > 0 && (best === null || +m[1] < best)) best = +m[1];
-      if (!m) Logger.log('«' + name + '»: цена не найдена, ' + u + ' (код ' + (res.getResponseCode ? res.getResponseCode() : '?') + ', ' + html.length + ' симв.)');
-    } catch (err) { Logger.log('«' + name + '»: ' + u + ' — ' + err.message); }
-  });
-  return best;
-}
-function updateWishPrices() {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    var ss = SpreadsheetApp.getActive(), sheet = getOrCreate(ss, WISH_SHEET, WISH_COLS);
-    var v = sheet.getDataRange().getDisplayValues(), h = v[0], today = Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'dd.MM.yyyy');
-    var li = h.indexOf('Ссылка'), pi = h.indexOf('Цена'), di = h.indexOf('Цена обновлена');
-    for (var k = 1; k < v.length; k++) {
-      var price = pageMinPrice(v[k][li], v[k][h.indexOf('Название')]);
-      if (price === null) continue;
-      sheet.getRange(k + 1, pi + 1).setValue(price);
-      sheet.getRange(k + 1, di + 1).setValue(today);
-    }
-  } finally { lock.releaseLock(); }
-}
-function setupPriceUpdates() {  // раз в месяц; первый запуск сразу — Google один раз спросит разрешение на запросы к магазинам
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'updateWishPrices') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('updateWishPrices').timeBased().onMonthDay(2).atHour(5).create();
-  updateWishPrices();
 }
 function setupMonthlyBackup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'backupMonthly') ScriptApp.deleteTrigger(t); });
