@@ -136,10 +136,13 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game { display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
 .game:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); transform: translateY(-2px); }
 /* Игра целиком в протекторах — карточка-башенный щит (форма в #shield): стальная кайма — фон, внутри плашка ::before той же формы */
-.game.sleeved { position: relative; border: 0; border-radius: 0; padding: 38px 28px 58px; background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: url(#shield); transition: background-position .5s, transform .15s; }
+.game.sleeved { position: relative; border: 0; border-radius: 0; padding: 38px 28px 58px; background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: url(#shield); transition: background-position .8s, transform .15s; }
 .game.sleeved:hover { background-position: 100% 100%; }
-.game.sleeved::before { content: ""; position: absolute; inset: 3px; background: var(--surface); clip-path: url(#shield); }
-.dialog-body .game.sleeved::before { background: var(--surface-2); }
+.game.sleeved::before { content: ""; position: absolute; inset: 3px; clip-path: url(#shield); transition: background-position .8s;
+  background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.22) 50%, transparent 62%) 100% 0 / 260% 100% no-repeat,
+    linear-gradient(160deg, color-mix(in srgb, var(--plate, var(--surface)) 80%, #9aa6b8), var(--plate, var(--surface)) 45%, color-mix(in srgb, var(--plate, var(--surface)) 84%, #8793a6)); }
+.game.sleeved:hover::before { background-position: 0 0, 0 0; }
+.dialog-body .game.sleeved { --plate: var(--surface-2); }
 .game.sleeved > * { position: relative; }
 /* Карты есть, а протекторов нет — пунктир; «в первую очередь» ещё и пульсирует */
 .game.bare { border: 2px dashed color-mix(in srgb, var(--muted) 75%, transparent); padding: 17px; }
