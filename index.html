@@ -186,22 +186,26 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
   background: linear-gradient(225deg, transparent 50%, rgba(110,75,15,.4) 50%) right top / 24px 24px no-repeat,
     radial-gradient(ellipse at 0 100%, rgba(165,115,30,.3), transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(165,115,30,.25), transparent 50%);
   box-shadow: inset 0 0 26px rgba(165,115,30,.3); }
-/* Карт в игре нет (в столбце «карты» стоит 0): клетчатое поле, проявляется к нижнему правому углу */
-.game.board:not(.sleeved)::before, .dialog-body.board::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: repeating-conic-gradient(rgba(140,155,180,.2) 0 25%, transparent 0 50%) 0 0 / 26px 26px;
-  -webkit-mask-image: linear-gradient(to bottom right, transparent 40%, #000); mask-image: linear-gradient(to bottom right, transparent 40%, #000); }
+/* Карт в игре нет (в столбце «карты» стоит 0): игровая плитка — срезанные углы и бронзовая кайма, как щит у игр в протекторах */
+.game.board, .dialog-body.board { --c: 26px; position: relative; clip-path: polygon(0 var(--c), var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c))); background: linear-gradient(135deg, #f0d9a8, #a9772f 35%, #e2c185 55%, #86592a) 0 0 / 200% 200%; transition: background-position .8s, transform .15s; }
+.game.board { border: 0; border-radius: 0; padding: 22px 26px; }
+.dialog-body.board { --c: 24px; padding: 26px; }
+.game.board:hover { background-position: 100% 100%; }
+.game.board::before, .dialog-body.board::before { content: ""; position: absolute; inset: 3px; --c: 23px; clip-path: polygon(0 var(--c), var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c))); background: linear-gradient(160deg, color-mix(in srgb, var(--plate, var(--surface)) 88%, #d9b57a), var(--plate, var(--surface)) 45%, color-mix(in srgb, var(--plate, var(--surface)) 90%, #86592a)); }
+.dialog-body .game.board { --plate: var(--surface-2); }
+.game.board > *, .dialog-body.board > * { position: relative; }
 /* Редкость по оценке: «редкая» — золото, «легендарная» — алмаз; рамка перекрашивается, форма (щит, пунктир, пульсация) остаётся */
 .game.rare, .dialog-body.rare { --tier: #e0a82e; --glint: rgba(255,226,130,.45); --dur: 4.5s; }
 .game.diamond, .dialog-body.diamond { --tier: #cfe3ff; --iri: linear-gradient(120deg, #ffffff, #9fdcff, #e4dcff, #ffffff, #7fc4f5, #d6c8ff, #ffffff); }
-.game:is(.rare, .diamond):not(.sleeved, .first) { border-color: var(--tier); box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 35%, transparent); }
-.game.diamond:not(.sleeved, .first) { border-color: transparent; animation: diamond 6s linear infinite;  /* перелив: градиент рамки сдвигается */
+.game:is(.rare, .diamond):not(.sleeved, .board, .first) { border-color: var(--tier); box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 35%, transparent); }
+.game.diamond:not(.sleeved, .board, .first) { border-color: transparent; animation: diamond 6s linear infinite;  /* перелив: градиент рамки сдвигается */
   background: linear-gradient(var(--card-bg, var(--surface)), var(--card-bg, var(--surface))) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; }
 .dialog-body .game.diamond { --card-bg: var(--surface-2); }
 @keyframes diamond { 0%, 100% { background-position: 0 0, 0% 0; box-shadow: 0 0 12px #9fdcff88; } 50% { background-position: 0 0, 100% 0; box-shadow: 0 0 14px #e4dcffaa; } }
-.game.sleeved.rare { background: linear-gradient(135deg, #fff1b8, #c8921a 35%, #f3d27a 55%, #a8730f) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
-.game.sleeved.diamond { background: linear-gradient(135deg, #ffffff, #9fdcff 25%, #e4dcff 45%, #ffffff 60%, #7fc4f5 80%, #d6c8ff) 0 0 / 300% 300%; animation: badge-shine 4s ease-in-out infinite; }
-.dialog-body:is(.rare, .diamond):not(.sleeved, .bare, .first) { border: 2px solid var(--tier); border-radius: 17px; padding: 20px; }
-.dialog-body.diamond:not(.sleeved, .bare, .first) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; }
+.game.sleeved.rare, .game.board.rare { background: linear-gradient(135deg, #fff1b8, #c8921a 35%, #f3d27a 55%, #a8730f) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
+.game.sleeved.diamond, .game.board.diamond { background: linear-gradient(135deg, #ffffff, #9fdcff 25%, #e4dcff 45%, #ffffff 60%, #7fc4f5 80%, #d6c8ff) 0 0 / 300% 300%; animation: badge-shine 4s ease-in-out infinite; }
+.dialog-body:is(.rare, .diamond):not(.sleeved, .bare, .board, .first) { border: 2px solid var(--tier); border-radius: 17px; padding: 20px; }
+.dialog-body.diamond:not(.sleeved, .bare, .board, .first) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; }
 .dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
@@ -1519,7 +1523,7 @@ function showLegend() {
     ['<span class="shield-badge"></span>', 'Щит', 'карты в протекторах. Тусклый серый щит — игру ещё ни разу не играли'],
     ['┅', 'Пунктир', 'карты есть, но без протекторов'],
     ['◉', 'Пульсирующая рамка', 'карты без протекторов, которые пора упаковать в первую очередь'],
-    ['♟️', 'Клетчатое поле', 'в столбце «карты» стоит 0: карт в игре нет, только поле и фишки'],
+    ['⬢', 'Игровая плитка', 'срезанные углы и бронзовая кайма: в столбце «карты» стоит 0, карт в игре нет'],
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
     ['📦', 'Плёнка закрытой коробки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
