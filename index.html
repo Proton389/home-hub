@@ -1334,7 +1334,7 @@ function paintBanner() {
 // Остальные знамёна. Доля: золото — все, серебро — от 90%, бронза — от половины.
 const byShare = (n, all) => !all ? '' : n === all ? 'gold' : n / all >= .9 ? 'silver' : n / all >= .5 ? 'bronze' : '';
 const byCount = (n, [b, s, g]) => n >= g ? 'gold' : n >= s ? 'silver' : n >= b ? 'bronze' : '';
-const TIER_NAME = { gold: 'Золото', silver: 'Серебро', bronze: 'Бронза', ember: 'Огонь' };
+const TIER_NAME = { gold: 'Золото', silver: 'Серебро', bronze: 'Бронза', ember: 'Горящий' };
 const mkGonf = (kind, glyph, tier, text) => tier ? gonf(kind, tier, `${TIER_NAME[tier]}: ${text}`, glyph) : '';
 const played = () => db.games.filter(g => playsOf(g[COL.name]));
 function shelfBanner() {  // «Полка позора»: бронза — сыграна половина игр, серебро — на полке пусто, золото — сыграно всё
