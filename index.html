@@ -543,6 +543,7 @@ html.tv .collapse { width: 34px; height: 34px; right: -17px; }
 <dialog id="dialog"></dialog>
 <dialog id="viewer" class="viewer"></dialog>
 <dialog id="gallery" class="viewer"></dialog>
+<dialog id="zoom" class="viewer" aria-label="Фото миниатюры" style="cursor:zoom-out;padding:0;background:#000"><img alt="" style="width:100%;height:100%;object-fit:contain"></dialog>
 <dialog id="tour" aria-label="Знакомство с сайтом"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -648,7 +649,7 @@ async function loadData() { db = await fetchData(); }
 
 // Свежие данные из таблицы. Применяются, только когда пользователь ничего не вводит и окна закрыты;
 // если за время загрузки что-то сохранили — загруженное уже устарело, грузим ещё раз.
-const busy = () => pending || $('#dialog').open || $('#viewer').open || $('#gallery').open || $('#tour').open || document.activeElement?.matches('input, textarea, select');
+const busy = () => pending || $('#dialog').open || $('#viewer').open || $('#gallery').open || $('#zoom').open || $('#tour').open || document.activeElement?.matches('input, textarea, select');
 async function refresh() {
   const at = edits, data = await fetchData();
   const apply = () => {
@@ -1816,6 +1817,15 @@ $('#gallery').addEventListener('click', async e => {
   if (openGame && $('#dialog').open) showGame(openGame);
   if (!await send(() => ({ op: 'unphoto', id, file: p[PHOTO.file] }), 'Фото удалено')) { db.photos.splice(at, 0, p); render(); if ($('#gallery').open) drawGallery(i); }
 });
+// Фото миниатюры — увеличить в окне поверх страницы; без перехода по ссылке (она остаётся запасной без JS)
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-zoom]');
+  if (!a) return;
+  e.preventDefault();
+  $('#zoom img').src = a.href;
+  $('#zoom').showModal();
+});
+$('#zoom').addEventListener('click', () => $('#zoom').close());
 $('#gallery').addEventListener('keydown', e => {
   const t = $('#gallery .gal-track'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (d && t) { e.preventDefault(); t.scrollBy({ left: d * t.clientWidth, behavior: 'smooth' }); }
@@ -2238,7 +2248,7 @@ function renderMinis(el) {
     <input type="file" id="mini-file" accept="image/*" hidden>
     <div id="mini-list"></div>`;
   const card = m => `<div class="card mini${n(m, MINI.painted) >= qty(m) ? ' done' : ''}" style="--p:${Math.min(100, n(m, MINI.painted) / qty(m) * 100)}%">
-      ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
+      ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" data-zoom target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
