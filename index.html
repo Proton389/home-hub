@@ -207,6 +207,9 @@ dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
 .bar { height: 5px; margin-top: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), #ff8a5b); }
 .counter { display: flex; align-items: center; gap: 6px; }
 .counter b { min-width: 26px; text-align: center; }
+.flame { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; }
+.flame::before { content: '🔥'; position: absolute; font-size: calc(18px + 26px * var(--f)); opacity: calc(.15 + .85 * var(--f)); filter: grayscale(calc(1 - var(--f))); line-height: 1; }
+.flame b { position: relative; text-shadow: 0 0 3px var(--bg, #fff), 0 0 3px var(--bg, #fff); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 8px; white-space: nowrap; }
@@ -1793,7 +1796,7 @@ function renderWishlist(el) {
         <button class="btn sm" data-pre="${i}" title="Игра заказана — перенести в предзаказы">📦 В предзаказе</button>
         <button class="btn icon ghost" data-del="${i}" title="Удалить из вишлиста" aria-label="Удалить из вишлиста">${ICON.trash}</button></span></div>
         <input class="wish-note" data-note="${i}" value="${esc(w[WISH.note] ?? '')}" maxlength="200" placeholder="Комментарий" aria-label="Комментарий" style="width:100%;margin:0 0 8px">
-        <div class="counter" style="justify-content:flex-start"><b>${v}</b><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
+        <div class="counter" style="justify-content:flex-start"><span class="flame" style="--f:${v / 10}" title="Насколько желанна игра"><b>${v}</b></span><button type="button" class="btn icon sm" data-vote="${i}" ${v >= 10 ? 'disabled title="Максимум — 10"' : ''} aria-label="Добавить голос">+</button></div></div>`;
     }).join('') || '<div class="empty">Вишлист пуст — добавьте первую игру.</div>'}</div>`;
   $('#add-wish').onsubmit = e => {
     e.preventDefault();
