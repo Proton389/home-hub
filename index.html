@@ -141,6 +141,12 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game.sleeved::before { content: ""; position: absolute; inset: 3px; background: var(--surface); clip-path: url(#shield); }
 .dialog-body .game.sleeved::before { background: var(--surface-2); }
 .game.sleeved > * { position: relative; }
+/* Карты есть, а протекторов нет — пунктир; «в первую очередь» ещё и пульсирует */
+.game.bare { border-style: dashed; }
+.game.first { border-color: var(--accent); animation: pulse 2.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .game.first { animation: none; } }
+.game .cover-thumb { transition: transform .12s; }
 .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .game h3 { font-size: 16px; }
 .ext { flex: none; color: var(--muted); padding: 2px; border-radius: 6px; }
@@ -917,9 +923,21 @@ const cardsNote = g => {
   return t ? ` · ${esc(t)}` : '';
 };
 
+// Лёгкий наклон миниатюры за курсором — только там, где есть мышь
+if (matchMedia('(hover: hover)').matches) {
+  document.addEventListener('pointermove', e => {
+    const t = e.target.closest?.('.game .cover-thumb');
+    if (!t) return;
+    const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    t.style.transform = `perspective(200px) rotateX(${-y * 30}deg) rotateY(${x * 30}deg) scale(1.1)`;
+  });
+  document.addEventListener('pointerout', e => { if (e.target.matches?.('.game .cover-thumb')) e.target.style.transform = ''; });
+}
+
 function gameCard(g) {
   const name = g[COL.name], link = String(g[COL.link] ?? '');
-  return `<article class="card game${num(g[COL.sleeves]) === 1 ? ' sleeved' : ''}" data-gi="${db.games.indexOf(g)}">
+  const sleeved = num(g[COL.sleeves]) === 1, cls = sleeved ? ' sleeved' : `${String(g[COL.cards] ?? '').trim() ? ' bare' : ''}${isFirst(g) ? ' first' : ''}`;
+  return `<article class="card game${cls}" data-gi="${db.games.indexOf(g)}">
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
