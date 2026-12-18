@@ -188,13 +188,16 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
   box-shadow: inset 0 0 26px rgba(165,115,30,.3); }
 /* Редкость по оценке: «редкая» — золото, «легендарная» — алмаз; рамка перекрашивается, форма (щит, пунктир, пульсация) остаётся */
 .game.rare, .dialog-body.rare { --tier: #e0a82e; --glint: rgba(255,226,130,.45); --dur: 4.5s; }
-.game.diamond, .dialog-body.diamond { --tier: #7fdcff; --glint: rgba(255,255,255,.75); --dur: 3s; }
+.game.diamond, .dialog-body.diamond { --tier: #cdbaff; --iri: linear-gradient(120deg, #9be7ff, #c9a8ff, #ffb8e6, #fff2a8, #a6ffd6, #9be7ff); }
 .game:is(.rare, .diamond):not(.sleeved, .first) { border-color: var(--tier); box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 35%, transparent); }
-.game.diamond:not(.sleeved, .first) { animation: diamond 3s ease-in-out infinite; }
-@keyframes diamond { 50% { box-shadow: 0 0 14px #b9a0ff88; } }
+.game.diamond:not(.sleeved, .first) { border-color: transparent; animation: diamond 6s linear infinite;  /* перелив: градиент рамки сдвигается */
+  background: linear-gradient(var(--card-bg, var(--surface)), var(--card-bg, var(--surface))) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; }
+.dialog-body .game.diamond { --card-bg: var(--surface-2); }
+@keyframes diamond { 0%, 100% { background-position: 0 0, 0% 0; box-shadow: 0 0 12px #9be7ff77; } 50% { background-position: 0 0, 100% 0; box-shadow: 0 0 14px #ffb8e677; } }
 .game.sleeved.rare { background: linear-gradient(135deg, #fff1b8, #c8921a 35%, #f3d27a 55%, #a8730f) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
-.game.sleeved.diamond { background: linear-gradient(135deg, #ffffff, #5fd0ff 30%, #d9c6ff 55%, #7fe8ff 80%, #ffffff) 0 0 / 200% 200%; animation: badge-shine 3s ease-in-out infinite; }
+.game.sleeved.diamond { background: linear-gradient(135deg, #9be7ff, #c9a8ff 25%, #ffb8e6 50%, #fff2a8 70%, #a6ffd6 90%) 0 0 / 300% 300%; animation: badge-shine 4s ease-in-out infinite; }
 .dialog-body:is(.rare, .diamond):not(.sleeved, .bare, .first) { border: 2px solid var(--tier); border-radius: 17px; padding: 20px; }
+.dialog-body.diamond:not(.sleeved, .bare, .first) { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--iri) border-box; background-size: auto, 300% 100%; animation: diamond 6s linear infinite; }
 .dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
