@@ -138,7 +138,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; }
 .chip[aria-pressed=true] { color: var(--c); border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
-.mark0 { --c: #5aa9ff; } .mark1 { --c: var(--danger); }
+.mark0 { --c: #5aa9ff; } .mark1 { --c: var(--danger); } .mark2 { --c: #8a94a6; }
 .t0 { --c: var(--t0); } .t1 { --c: var(--t1); } .t2 { --c: var(--t2); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 2px 12px; color: var(--muted); font-size: 14px; }
 .meta .spacer { flex: 1; }
@@ -995,9 +995,9 @@ const kindsOf = g => splitNames(g[COL.kind]);
 const LEVELS = ['Лёгкие', 'Средние', 'Сложные'], LEVEL_HINT = ['до 2 из 5', 'от 2 до 3', 'от 3 и выше'];
 const levelOf = g => { const w = num(g[COL.weight]); return !w ? '' : LEVELS[w < 2 ? 0 : w < 3 ? 1 : 2]; };
 // Метки на карточке: «Новинка» — добавлена не раньше NEW_DAYS дней назад, «Полка позора» — ни одной партии и уже не новинка (снимается сама с первой записанной партией)
-const NEW_DAYS = 90, MARKS = ['Новинка', 'Полка позора'];
+const NEW_DAYS = 90, MARKS = ['Новинка', 'Полка позора', 'Забытая'];
 const addedOf = g => parseDate(g[COL.added]);
-const marksOf = g => { const isNew = addedOf(g) > Date.now() - NEW_DAYS * 864e5; return [isNew && MARKS[0], !isNew && !playsOf(g[COL.name]) && MARKS[1]].filter(Boolean); };
+const marksOf = g => { const isNew = addedOf(g) > Date.now() - NEW_DAYS * 864e5; return [isNew && MARKS[0], !isNew && !playsOf(g[COL.name]) && MARKS[1], (lastPlayed(g[COL.name]) ?? Infinity) < Date.now() - 365 * 864e5 && MARKS[2]].filter(Boolean); };
 const allKinds = () => [...new Set(db.games.flatMap(kindsOf))].sort(byName);  // кнопки фильтра — из того, что записано в таблице
 const SORTS = {
   name: ['По названию', (a, b) => byName(a[COL.name], b[COL.name])],
@@ -1061,7 +1061,7 @@ if (matchMedia('(hover: hover)').matches) {
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]) || (lastPlayed(g[COL.name]) ?? Infinity) < Date.now() - 365 * 864e5, fresh: marks.includes(MARKS[0]) };
+  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]) || marks.includes(MARKS[2]), fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const sparksHtml = name => `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>`;
