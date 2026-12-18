@@ -171,20 +171,34 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
-.game.shame, .game.fresh { position: relative; }
-.game.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+.game.shame, .game.fresh, .dialog-body.shame, .dialog-body.fresh { position: relative; }
+.game.shame::after, .dialog-body.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M100 0L0.0 0.0M100 0L7.6 38.3M100 0L29.3 70.7M100 0L61.7 92.4M100 0L100.0 100.0M70.0 0.0Q76.3 4.7 72.3 11.5M72.3 11.5Q79.9 13.4 78.8 21.2M78.8 21.2Q86.6 20.1 88.5 27.7M88.5 27.7Q95.3 23.7 100.0 30.0M45.0 0.0Q56.6 8.6 49.2 21.0M49.2 21.0Q63.2 24.6 61.1 38.9M61.1 38.9Q75.4 36.8 79.0 50.8M79.0 50.8Q91.4 43.4 100.0 55.0M20.0 0.0Q36.9 12.6 26.1 30.6M26.1 30.6Q46.5 35.7 43.4 56.6M43.4 56.6Q64.3 53.5 69.4 73.9M69.4 73.9Q87.4 63.1 100.0 80.0M0.0 0.0Q21.1 15.7 7.6 38.3M7.6 38.3Q33.1 44.7 29.3 70.7M29.3 70.7Q55.3 66.9 61.7 92.4M61.7 92.4Q84.3 78.9 100.0 100.0' fill='none' stroke='%23a3abb8' stroke-width='.9' opacity='.75'/></svg>") right top / 84px 84px no-repeat,
     radial-gradient(circle, rgba(150,140,125,.5) 0 .8px, transparent 1.3px) 0 0 / 17px 23px,
     radial-gradient(circle, rgba(150,140,125,.4) 0 .6px, transparent 1.1px) 7px 9px / 29px 19px,
     linear-gradient(to top, rgba(150,140,125,.3), transparent 28%); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
-.game > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
 @keyframes glint { 0%, 30%, 100% { translate: -100%; } 12% { translate: 100%; } }
 @keyframes twinkle { 0%, 20%, 100% { scale: 0; rotate: 0deg; } 7% { scale: 1.1; rotate: 45deg; } 13% { scale: 0; rotate: 90deg; } }
 @media (prefers-reduced-motion: reduce) { .sparks { display: none; } }
+/* Окно «Подробнее»: те же состояния, что и на карточке */
+.shield-badge { position: relative; display: inline-block; width: 28px; height: 34px; margin-right: 10px; vertical-align: -8px; clip-path: url(#shield); background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
+.shield-badge::before { content: ""; position: absolute; inset: 3px; clip-path: url(#shield); background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 80%, #9aa6b8), var(--surface) 45%, color-mix(in srgb, var(--surface) 84%, #8793a6)); }
+.shield-badge.dull { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875); animation: none; }
+@keyframes badge-shine { 0%, 55%, 100% { background-position: 0 0; } 30% { background-position: 100% 100%; } }
+.dialog-body.sleeved { border: 2px solid #8794a6; border-radius: 17px; padding: 20px; }
+.dialog-body.bare { border: 2px dashed color-mix(in srgb, var(--muted) 75%, transparent); border-radius: 17px; padding: 20px; }
+.dialog-body.first { border: 2px solid var(--accent); border-radius: 17px; padding: 20px; animation: pulse-in 2.2s ease-in-out infinite; }
+@keyframes pulse-in { 0%, 100% { box-shadow: inset 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: inset 0 0 16px 0 color-mix(in srgb, var(--accent) 35%, transparent); } }
+.kings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; }
+.king { display: inline-flex; align-items: center; gap: 4px; padding: 3px 11px 3px 7px; border-radius: 999px; font-weight: 700; background: color-mix(in srgb, #e1a800 16%, transparent); border: 1px solid color-mix(in srgb, #e1a800 45%, transparent); }
+.crown { display: inline-block; animation: crown-in .6s ease-out; }
+@keyframes crown-in { from { translate: 0 -8px; rotate: -18deg; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .shield-badge, .dialog-body.first { animation: none; } }
 .game-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .game h3 { font-size: 16px; }
 .ext { flex: none; color: var(--muted); padding: 2px; border-radius: 6px; }
@@ -992,21 +1006,36 @@ if (matchMedia('(hover: hover)').matches) {
   document.addEventListener('pointerout', e => { const c = card(e); if (c && !c.contains(e.relatedTarget)) c.style.transform = ''; });
 }
 
+// Состояния игры: одинаково видны на карточке и в окне «Подробнее»
+function gameState(g) {
+  const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
+  return { sleeved, bare: !sleeved && !!String(g[COL.cards] ?? '').trim(), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), fresh: marks.includes(MARKS[0]) };
+}
+const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
+const sparksHtml = name => `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>`;
+// Король игры: больше всего побед (не меньше двух); если таких несколько — корона у каждого
+function kingsNote(name) {
+  const w = new Map();
+  for (const e of db.log) if (norm(e[LOG.game]) === norm(name)) for (const p of splitNames(e[LOG.winners])) (w.get(norm(p)) ?? w.set(norm(p), { p, n: 0 }).get(norm(p))).n++;
+  const top = Math.max(0, ...[...w.values()].map(x => x.n)), kings = top >= 2 ? [...w.values()].filter(x => x.n === top) : [];
+  return kings.length ? `<div class="kings"><span class="muted">${kings.length > 1 ? 'Короли игры' : 'Король игры'}</span>${kings.map(k => `<span class="king" title="${top} ${plural(top, 'победа', 'победы', 'побед')}"><span class="crown">👑</span>${esc(k.p)} · ${top}</span>`).join('')}</div>` : '';
+}
+
 function gameCard(g) {
   const name = g[COL.name], link = String(g[COL.link] ?? '');
-  const sleeved = num(g[COL.sleeves]) === 1, cls = sleeved ? ' sleeved' : `${String(g[COL.cards] ?? '').trim() ? ' bare' : ''}${isFirst(g) ? ' first' : ''}`;
-  const marks = marksOf(g), shame = marks.includes(MARKS[1]), fresh = marks.includes(MARKS[0]);
-  return `<article class="card game${cls}${shame ? ' shame' : ''}${fresh ? ' fresh' : ''}" data-gi="${db.games.indexOf(g)}">
+  const st = gameState(g);
+  return `<article class="card game${stateCls(st)}" data-gi="${db.games.indexOf(g)}">
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
-    ${fresh ? `<span class="sparks" style="--d:-${(String(name).length * 1.3) % 4}s"><i style="--x:10%;--y:16%;--w:0.1s;--s:12px"></i><i style="--x:30%;--y:62%;--w:1.3s;--s:10px"></i><i style="--x:48%;--y:20%;--w:0.6s;--s:14px"></i><i style="--x:66%;--y:70%;--w:2.2s;--s:11px"></i><i style="--x:78%;--y:28%;--w:1.7s;--s:13px"></i><i style="--x:90%;--y:56%;--w:2.8s;--s:9px"></i><i style="--x:22%;--y:84%;--w:0.9s;--s:9px"></i><i style="--x:56%;--y:48%;--w:3.3s;--s:10px"></i></span>` : ''}
+    ${st.fresh ? sparksHtml(name) : ''}
   </article>`;
 }
 
 // Окно «Подробнее». Столбцы Лист1, которых нет на карточке (описание и т. п.), появляются здесь сами.
-function showGame(g) {
+function showGame(g, from) {
   openGame = g;
+  const st = gameState(g);
   const name = String(g[COL.name]).trim(), link = String(g[COL.link] ?? ''), r = ratingOf(name), last = lastPlayed(name);
   const onCard = new Set([COL.name, COL.min, COL.max, COL.time, COL.link, COL.rules, COL.cover, COL.place, COL.sleeves, COL.first, COL.cards, COL.weight, COL.added, PLAYS.count, ...COL.types]);
   const extra = Object.entries(g).filter(([k, v]) => !onCard.has(k) && String(v ?? '').trim());
@@ -1016,16 +1045,17 @@ function showGame(g) {
       `<button type="button" class="star ${st <= v ? 'on' : ''}" data-rate="${st}" data-player="${esc(p.name)}" aria-label="${st} из 5" aria-pressed="${st === v}">★</button>`).join('')}</span></div>`;
   }).join('');
   const d = $('#dialog');
-  d.innerHTML = `<div class="dialog-body">
-    <div class="game-top"><h3 class="info-title">${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
+  d.innerHTML = `<div class="dialog-body${stateCls(st)}">
+    <div class="game-top"><h3 class="info-title">${st.sleeved ? `<span class="shield-badge${st.shame ? ' dull' : ''}" title="Карты в протекторах"></span>` : ''}${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
     ${coverImg(g, 800, 'cover', `Обложка: ${name}`)}
-    ${gameFacts(g)}${miniNote(name)}
+    ${gameFacts(g)}${miniNote(name)}${kingsNote(name)}
     ${extra.length ? `<dl class="info">${extra.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '<div class="muted">Описание пока не добавлено.</div>'}
     <div class="field"><span>Оценки${r ? ` · средняя ${r.avg.toFixed(1)} из 5` : ''}</span>
       <div class="ratings">${ratingRows || '<span class="muted">Оценить игру смогут те, кто в неё сыграл: запишите партию — и здесь появятся игроки.</span>'}</div>
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
     ${gamePhotosStrip(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
+    ${st.fresh ? sparksHtml(name) : ''}
   </div>`;
   $('#close').onclick = () => d.close();
   $('#edit-game').onclick = () => showGameForm(g);
@@ -1041,14 +1071,19 @@ function showGame(g) {
     if (e.target === d) d.close();
   };
   d.onclose = () => { openGame = null; };
-  if (!d.open) d.showModal();
+  const wasOpen = d.open;
+  if (!wasOpen) d.showModal();
+  if (from && !wasOpen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {  // окно «вырастает» из карточки, на которую нажали
+    const r = d.getBoundingClientRect();
+    d.animate([{ transform: `translate(${from.left + from.width / 2 - r.left - r.width / 2}px, ${from.top + from.height / 2 - r.top - r.height / 2}px) scale(${Math.min(1, from.width / r.width)})`, opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
 
 document.addEventListener('click', e => {
   const card = e.target.closest('.game[data-gi]');
   if (!card || (e.target.closest('a, button') && !e.target.closest('.game-title'))) return;  // кнопки и ссылки карточки работают как раньше
   const g = db.games[card.dataset.gi];
-  if (g) showGame(g);
+  if (g) showGame(g, card.getBoundingClientRect());
 });
 
 // Правила: столбец COL.rules. В ячейке может быть несколько буклетов — по одному на строку, подпись перед ссылкой необязательна:
