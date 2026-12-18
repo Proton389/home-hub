@@ -1914,7 +1914,7 @@ function until(d) {
   if (!d) return ['дата не указана', ''];
   const t = new Date(); t.setHours(0, 0, 0, 0);
   const days = Math.round((d - t) / 864e5);
-  if (days < 0) return ['срок прошёл — пришёл?', 'late'];
+  if (days < 0) return ['Срок прошел!', 'late'];
   if (days === 0) return ['сегодня', 'soon'];
   if (days <= 60) return [`через ${days} ${plural(days, 'день', 'дня', 'дней')}`, days <= 14 ? 'soon' : ''];
   const m = Math.round(days / 30.44);
