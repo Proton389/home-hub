@@ -222,6 +222,9 @@ html:has(dialog[open]:not(#tour)) { overflow: hidden; }  /* под открыт�
 dialog::backdrop { background: rgba(0,0,0,.55); backdrop-filter: blur(3px); }
 .dialog-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .dialog-body .game { background: var(--surface-2); transform: none; }
+.legend { display: grid; grid-template-columns: 36px 1fr; gap: 12px 10px; align-items: center; font-size: 14px; }
+.lg-ico { text-align: center; font-size: 20px; color: var(--muted); }
+.lg-ico .shield-badge { margin: 0; vertical-align: middle; }
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .foot-actions { display: flex; gap: 6px; margin-left: auto; }
 .dialog-body .foot-actions { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }  /* в окне игры кнопки идут слева направо и переносятся */
@@ -1407,6 +1410,7 @@ function renderPicker(el) {
     <div class="meta"><span id="count"></span><span class="spacer"></span>
       <button class="btn sm" id="add-game">+ Добавить игру</button>
       <button class="btn ghost sm" id="reset">Сбросить фильтры</button>
+      <button class="btn ghost sm" id="legend" title="Что означают значки на карточках" aria-label="Что означают значки на карточках">?</button>
       <button class="btn ghost sm" id="refresh">${ICON.refresh} Обновить данные из таблицы</button></div>
     <div class="grid" id="results"></div>`;
 
@@ -1460,9 +1464,29 @@ function renderPicker(el) {
   $('#random').onclick = () => showRandom();
   $('#add-game').onclick = () => showGameForm();
   $('#refresh').onclick = refreshGames;
+  $('#legend').onclick = showLegend;
   showResults();
 }
 
+// Легенда: что означают оформления карточек
+function showLegend() {
+  const d = $('#dialog'), rows = [
+    ['<span class="shield-badge"></span>', 'Щит', 'карты в протекторах. Тусклый серый щит — игру ещё ни разу не играли'],
+    ['┅', 'Пунктир', 'карты есть, но без протекторов'],
+    ['◉', 'Пульсирующая рамка', 'карты без протекторов, которые пора упаковать в первую очередь'],
+    ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
+    ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
+    ['✨', 'Блик и золотые звёздочки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
+    ['👑', 'Корона в «Подробнее»', 'у игры с наибольшим числом побед (не меньше двух); при равенстве — у каждого'],
+    ['🚩', 'Знамёна в шапке', 'бронза, серебро и золото за прогресс: протекторы, покраска миниатюр, полка позора'],
+  ];
+  d.innerHTML = `<div class="dialog-body"><h3 class="info-title">Что означают значки</h3>
+    <div class="legend">${rows.map(([i, t, x]) => `<div class="lg-ico">${i}</div><div><b>${t}</b> — ${x}</div>`).join('')}</div>
+    <div class="dialog-actions"><button class="btn ghost" id="close">Закрыть</button></div></div>`;
+  $('#close').onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };
+  if (!d.open) d.showModal();
+}
 let lastPick;
 // Бросок: карточки в окне быстро сменяются, замедляются и останавливаются на выпавшей игре
 async function showRandom() {
