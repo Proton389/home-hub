@@ -136,7 +136,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game { display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
 .game:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); transform: translateY(-2px); }
 /* Игра целиком в протекторах — карточка-башенный щит (форма в #shield): стальная кайма — фон, внутри плашка ::before той же формы */
-.game.sleeved { position: relative; border: 0; border-radius: 0; padding: 46px 26px 52px; background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: url(#shield); transition: background-position .5s, transform .15s; }
+.game.sleeved { position: relative; border: 0; border-radius: 0; padding: 26px 22px 46px; background: linear-gradient(135deg, #e6ebf2, #8794a6 35%, #d5dce6 55%, #7a8798) 0 0 / 200% 200%; clip-path: url(#shield); transition: background-position .5s, transform .15s; }
 .game.sleeved:hover { background-position: 100% 100%; }
 .game.sleeved::before { content: ""; position: absolute; inset: 3px; background: var(--surface); clip-path: url(#shield); }
 .dialog-body .game.sleeved::before { background: var(--surface-2); }
@@ -365,7 +365,7 @@ html.tv .collapse { width: 34px; height: 34px; right: -17px; }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="shield" clipPathUnits="objectBoundingBox"><path d="M0,.28 Q.1,.28 .1,.17 L.5,0 L.9,.17 Q.9,.28 1,.28 L1,.55 C1,.8 .7,.92 .5,1 C.3,.92 0,.8 0,.55 Z"/></clipPath></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="shield" clipPathUnits="objectBoundingBox"><path d="M0,.1 Q.25,.1 .5,0 Q.75,.1 1,.1 L1,.6 C1,.85 .7,.94 .5,1 C.3,.94 0,.85 0,.6 Z"/></clipPath></svg>
 <div class="app">
   <aside class="sidebar">
     <div class="brand"><div class="logo" id="logo"></div><span>Домашний хаб</span></div>
