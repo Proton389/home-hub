@@ -1785,7 +1785,7 @@ function receivePreorder(p) {
 
 // Игры, которые хотим купить. Голос — +1 в столбце «Голоса» (до 10, без пароля); чем больше голосов, тем выше игра.
 // Миниатюры для покраса: смотреть может любой, добавлять и менять статус — с паролем (его спросит send)
-const minisUI = { st: '', q: '', only: '', game: '' };
+const minisUI = { st: '', q: '', only: '', game: '', group: (() => { try { return localStorage.getItem('mini-group') || ''; } catch { return ''; } })(), closed: new Set() };
 // Сводка по миниатюрам игры для карточки в «Подборе»: ссылка на раздел с этой игрой
 function miniNote(name) {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name));
@@ -1817,23 +1817,35 @@ function renderMinis(el) {
       <button class="btn sm ${minisUI.st ? '' : 'primary'}" data-st="">Все · ${sum(db.minis)}</button>
       ${STAGES.map(([k, label], i) => `<button class="btn sm ${minisUI.st === k ? 'primary' : ''}" data-st="${k}">${label} · ${total(i)}</button>`).join('')}
       <button class="btn sm" id="mini-pick" title="Случайная из грунтованных">🎲 Что покрасить?</button>
+      <select id="mini-group" aria-label="Группировка" style="flex:0 1 160px"><option value="">Без группировки</option><option value="game" ${minisUI.group === 'game' ? 'selected' : ''}>По игре</option><option value="box" ${minisUI.group === 'box' ? 'selected' : ''}>По коробке</option></select>
       <input id="mini-q" type="search" placeholder="Поиск по названию, игре, коробке" value="${esc(minisUI.q)}" aria-label="Поиск">
     </div>
     ${minisUI.game ? `<div class="muted" style="margin-bottom:10px">Игра: <b>${esc(minisUI.game)}</b> <button class="btn sm ghost" data-clear-game>✕ Показать все игры</button></div>` : ''}
     <input type="file" id="mini-file" accept="image/*" hidden>
-    <div id="mini-list" class="grid"></div>`;
-  const list = () => {
-    const q = norm(minisUI.q);
-    const stage = STAGES.find(x => x[0] === minisUI.st);
-    const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.game || norm(m[MINI.game]) === norm(minisUI.game)) && (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
-    $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') + shown.slice(0, 120).map(m => `<div class="card">
+    <div id="mini-list"></div>`;
+  const card = m => `<div class="card">
       ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box] && 'коробка: ' + m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
-        (i < 2 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`).join('') +
+        (i < 2 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`;
+  const list = () => {
+    const q = norm(minisUI.q);
+    const stage = STAGES.find(x => x[0] === minisUI.st);
+    const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.game || norm(m[MINI.game]) === norm(minisUI.game)) && (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
+    const cap = shown.slice(0, 120), grid = ms => `<div class="grid">${ms.map(card).join('')}</div>`, by = minisUI.group && (minisUI.group === 'game' ? MINI.game : MINI.box);
+    const groups = new Map();
+    if (by) cap.forEach(m => { const k = String(m[by] ?? '').trim(); (groups.get(k) ?? groups.set(k, []).get(k)).push(m); });
+    const key = k => minisUI.group + ':' + k;
+    $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') +
+      (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || (minisUI.group === 'game' ? 'Без игры' : 'Без коробки'))}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${grid(ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
       (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
   };
+  $('#mini-list').addEventListener('toggle', e => {  // свёрнутые группы запоминаются, пока открыт сайт
+    const g = e.target.dataset?.g;
+    if (g) e.target.open ? minisUI.closed.delete(g) : minisUI.closed.add(g);
+  }, true);
+  $('#mini-group').onchange = e => { minisUI.group = e.target.value; try { localStorage.setItem('mini-group', minisUI.group); } catch {} list(); };
   list();
   el.onclick = e => {
     const st = e.target.closest('[data-st]');
