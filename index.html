@@ -190,9 +190,6 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game.rare, .dialog-body.rare { --tier: #e0a82e; --glint: rgba(255,226,130,.45); --dur: 4.5s; }
 .game.diamond, .dialog-body.diamond { --tier: #7fdcff; --glint: rgba(255,255,255,.75); --dur: 3s; }
 .game:is(.rare, .diamond):not(.sleeved, .first) { border-color: var(--tier); box-shadow: 0 0 12px color-mix(in srgb, var(--tier) 35%, transparent); }
-.game.diamond:not(.sleeved)::before, .dialog-body.diamond::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(105deg, transparent 40%, var(--glint) 50%, transparent 60%) 100% 0 / 250% 100% no-repeat; animation: tier-glint var(--dur) ease-in-out infinite; }
-@keyframes tier-glint { 0%, 45% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
 .game.diamond:not(.sleeved, .first) { animation: diamond 3s ease-in-out infinite; }
 @keyframes diamond { 50% { box-shadow: 0 0 14px #b9a0ff88; } }
 .game.sleeved.rare { background: linear-gradient(135deg, #fff1b8, #c8921a 35%, #f3d27a 55%, #a8730f) 0 0 / 200% 200%; animation: badge-shine 4s ease-in-out infinite; }
@@ -201,6 +198,8 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .dialog-body:is(.rare, .diamond):is(.sleeved, .bare) { border-color: var(--tier); }
 .game.sleeved.shame { background: linear-gradient(135deg, #b4bac3, #6f7886 35%, #a0a7b1 55%, #5f6875) 0 0 / 200% 200%; --sheen: .06; }
 .game.sleeved.shame:hover { background-position: 35% 35%; }
+.diamond .sparks i { background: radial-gradient(circle, #fff 0 18%, #c6efff 19%, #4fc3ff); }
+.diamond .sparks::before { background: linear-gradient(105deg, transparent 42%, rgba(200,240,255,.45) 50%, transparent 58%); }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
@@ -1114,7 +1113,7 @@ function gameCard(g) {
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
     ${gameFacts(g)}
     <div class="game-foot"><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
-    ${st.fresh || st.rare ? sparksHtml(name) : ''}
+    ${st.fresh || st.rare || st.diamond ? sparksHtml(name) : ''}
   </article>`;
 }
 
@@ -1141,7 +1140,7 @@ function showGame(g, from) {
       ${ratingRows ? '<div class="muted hint">Нажмите ту же звезду ещё раз, чтобы снять оценку.</div>' : ''}</div>
     ${gamePhotosStrip(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b>${last ? ` · последний раз ${fmtDate(last)}` : ''}${addedOf(g) ? ` · в коллекции с ${fmtDate(addedOf(g))}` : ''}${cardsNote(g)}</span><span class="foot-actions"><button class="btn sm primary" data-play="${esc(name)}">+ партия</button>${rulesLink(g)}${/^https?:\/\//i.test(link) ? `<a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext} Страница игры</a>` : ''}<button class="btn sm ghost" id="edit-game">${ICON.edit} Изменить</button></span></div>
-    ${st.fresh || st.rare ? sparksHtml(name) : ''}
+    ${st.fresh || st.rare || st.diamond ? sparksHtml(name) : ''}
   </div>`;
   $('#close').onclick = () => d.close();
   $('#edit-game').onclick = () => showGameForm(g);
@@ -1502,7 +1501,7 @@ function showLegend() {
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
     ['✨', 'Блик и золотые звёздочки', `«${MARKS[0]}»: игра добавлена не раньше ${NEW_DAYS} дней назад`],
-    ['💎', 'Золотая и алмазная рамка', 'лучшие по оценкам: золото со звёздочками — редкая игра, алмаз — легендарная (учитываются только игры с оценками)'],
+    ['💎', 'Золотая и алмазная рамка', 'лучшие по оценкам: золото со звёздочками — редкая игра, алмаз со сине-белыми звёздочками — легендарная (учитываются только игры с оценками)'],
     ['👑', 'Корона в «Подробнее»', 'у игры с наибольшим числом побед (не меньше двух); при равенстве — у каждого'],
     ['🚩', 'Знамёна в шапке', 'бронза, серебро и золото за прогресс: протекторы, покраска миниатюр, полка позора'],
   ];
