@@ -12,7 +12,7 @@ var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена'];  // что хотим купить; «Голоса» — число от 0 до 10
 var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'Покрашено', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
-// «В грунте» и «Покрашено» — сколько фигурок сейчас на этом этапе; чистые = «Количество» − эти два (отдельно не хранятся)
+// «В грунте» и «Покрашено» — сколько фигурок сейчас на этом этапе; новые = «Количество» − эти два (отдельно не хранятся)
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -143,7 +143,7 @@ function doPost(e) {
       msh.appendRow(msh.getRange(1, 1, 1, msh.getLastColumn()).getDisplayValues()[0].map(function (h) { return h in mrow ? mrow[h] : ''; }));
       return json({ ok: true, id: mid, file: mf });
     }
-    if (req.op === 'miniStep') {  // одна фигурка на шаг вперёд: чистая → в грунте (to = 'prime'), в грунте → покрашена ('paint')
+    if (req.op === 'miniStep') {  // одна фигурка на шаг вперёд: новая → в грунте (to = 'prime'), в грунте → покрашена ('paint')
       if (!text(req.id, 40) || ['prime', 'paint'].indexOf(req.to) < 0) return bad;
       lock.waitLock(20000);
       var ms = ss.getSheetByName(MINI_SHEET), mr = ms && findRow(ms, ['ID'], [req.id]);

@@ -399,7 +399,7 @@ const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
-const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', painted: 'Покрашено', file: 'Файл' };  // чистые = количество − в грунте − покрашено  // лист «Миниатюры»
+const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', painted: 'Покрашено', file: 'Файл' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -1799,7 +1799,7 @@ document.addEventListener('click', e => {  // раздел «Миниатюры�
 });
 function renderMinis(el) {
   const qty = m => parseInt(m[MINI.count]) || 1, n = (m, k) => parseInt(m[k]) || 0, sum = list => list.reduce((t, m) => t + qty(m), 0);
-  const STAGES = [['clean', 'Чистая', m => Math.max(0, qty(m) - n(m, MINI.primed) - n(m, MINI.painted))], ['prime', 'В грунте', m => n(m, MINI.primed)], ['paint', 'Покрашено', m => n(m, MINI.painted)]];
+  const STAGES = [['clean', 'Новая', m => Math.max(0, qty(m) - n(m, MINI.primed) - n(m, MINI.painted))], ['prime', 'В грунте', m => n(m, MINI.primed)], ['paint', 'Покрашено', m => n(m, MINI.painted)]];
   const total = i => db.minis.reduce((t, m) => t + STAGES[i][2](m), 0);
   el.innerHTML = `
     <form class="card add-row" id="add-mini">

@@ -452,7 +452,7 @@ assert.equal(t.get().photos.length, 0);
 assert.ok(Object.values(t.drive.files).every(f => f.trashed));
 console.log('photos ok');
 
-// миниатюры: нужен пароль, счётчики «в грунте»/«покрашено» (чистые = остальные), шаги только вперёд, фото необязательно
+// миниатюры: нужен пароль, счётчики «в грунте»/«покрашено» (новые = остальные), шаги только вперёд, фото необязательно
 t = setup();
 const mini = { op: 'miniAdd', name: 'Гоблин', game: 'Frostgrave', box: '3', count: 5, primed: 2, painted: 1, data: '' };
 assert.equal(t.post({ ...mini, password: 'nope' }).error, 'password');
@@ -464,12 +464,12 @@ const row = id => t.get().minis.find(m => m.ID === id), cnt = id => [row(id)['К
 assert.deepEqual(cnt(m1.id), [5, 2, 1]);
 assert.ok(t.post({ op: 'miniStep', id: m1.id, to: 'paint' }).ok);
 assert.deepEqual(cnt(m1.id), [5, 1, 2]);
-assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);  // чистая → в грунте
+assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);  // новая → в грунте
 assert.deepEqual(cnt(m2.id), [5, 1, 0]);
 assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'paint' }).ok);
 assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'paint' }).error, /нет фигурок/);  // в грунте больше нет
 for (let i = 0; i < 4; i++) assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);
-assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).error, /нет фигурок/);  // чистых больше нет
+assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).error, /нет фигурок/);  // новых больше нет
 assert.match(t.post({ op: 'miniStep', id: 'nope', to: 'paint' }).error, /нет/);
 assert.equal(t.post({ op: 'miniStep', id: m1.id, to: 'back' }).error, 'неверный запрос');
 assert.match(t.post({ op: 'miniDelete', id: 'nope' }).error, /нет/);
