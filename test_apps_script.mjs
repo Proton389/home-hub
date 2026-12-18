@@ -483,3 +483,12 @@ assert.deepEqual(t.get().minis.map(m => [m['В грунте'], m['Покраше
 assert.ok(t.post({ op: 'miniStep', id: 'a', to: 'paint' }).ok);  // шаг работает на переведённом листе (столбцы не по порядку MINI_COLS)
 assert.deepEqual(t.get().minis.map(m => [m['Название'], m['В грунте'], m['Покрашено']]), [['Паладин', '4', '1'], ['Эльф', '0', '3'], ['Гном', '0', '0']]);
 console.log('minis ok');
+// замена фото миниатюры: старый файл в корзину, чужие файлы не принимаются
+t = setup();
+const pm = t.post({ op: 'miniAdd', name: 'Эльф', game: '', box: '', count: 1, data: jpg });
+assert.equal(t.post({ op: 'miniPhoto', id: pm.id, data: Buffer.from('GIF89a').toString('base64') }).error, 'Нужен JPEG');
+const np = t.post({ op: 'miniPhoto', id: pm.id, data: jpg });
+assert.ok(np.ok && np.file !== pm.file && t.drive.files[pm.file].trashed && !t.drive.files[np.file].trashed);
+assert.equal(t.get().minis[0]['Файл'], np.file);
+assert.match(t.post({ op: 'miniPhoto', id: 'nope', data: jpg }).error, /нет/);
+console.log('mini photo ok');

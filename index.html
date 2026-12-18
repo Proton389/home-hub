@@ -914,7 +914,7 @@ function gameCard(g) {
   const name = g[COL.name], link = String(g[COL.link] ?? '');
   return `<article class="card game" data-gi="${db.games.indexOf(g)}">
     <div class="game-top">${coverImg(g, 200, 'cover-thumb', '')}<h3><button class="game-title" title="Подробнее">${esc(name)}</button></h3>${/^https?:\/\//i.test(link) ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener" title="Страница игры" aria-label="Страница игры ${esc(name)}">${ICON.ext}</a>` : ''}</div>
-    ${gameFacts(g)}
+    ${gameFacts(g)}${miniNote(name)}
     <div class="game-foot"><span class="muted">Партий: <b>${playsOf(name)}</b></span><span class="foot-actions">${rulesLink(g)}<button class="btn sm" data-play="${esc(name)}">+ партия</button></span></div>
   </article>`;
 }
@@ -1785,7 +1785,18 @@ function receivePreorder(p) {
 
 // Игры, которые хотим купить. Голос — +1 в столбце «Голоса» (до 10, без пароля); чем больше голосов, тем выше игра.
 // Миниатюры для покраса: смотреть может любой, добавлять и менять статус — с паролем (его спросит send)
-const minisUI = { st: '', q: '', only: '' };
+const minisUI = { st: '', q: '', only: '', game: '' };
+// Сводка по миниатюрам игры для карточки в «Подборе»: ссылка на раздел с этой игрой
+function miniNote(name) {
+  const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name));
+  if (!own.length) return '';
+  const all = own.reduce((t, m) => t + (parseInt(m[MINI.count]) || 1), 0), done = own.reduce((t, m) => t + (parseInt(m[MINI.painted]) || 0), 0);
+  return `<div class="muted" style="margin-top:8px"><a href="#/minis/list" data-mini-game="${esc(name)}" title="Открыть миниатюры этой игры">🎨 ${done >= all ? `Все миниатюры покрашены (${all})` : `Миниатюры: покрашено ${done} из ${all}`}</a></div>`;
+}
+document.addEventListener('click', e => {  // раздел «Миниатюры» откроется уже с фильтром по игре
+  const a = e.target.closest('[data-mini-game]');
+  if (a) Object.assign(minisUI, { game: a.dataset.miniGame, st: '', q: '', only: '' });
+});
 function renderMinis(el) {
   const qty = m => parseInt(m[MINI.count]) || 1, n = (m, k) => parseInt(m[k]) || 0, sum = list => list.reduce((t, m) => t + qty(m), 0);
   const STAGES = [['clean', 'Чистая', m => Math.max(0, qty(m) - n(m, MINI.primed) - n(m, MINI.painted))], ['prime', 'В грунте', m => n(m, MINI.primed)], ['paint', 'Покрашено', m => n(m, MINI.painted)]];
@@ -1808,14 +1819,16 @@ function renderMinis(el) {
       <button class="btn sm" id="mini-pick" title="Случайная из грунтованных">🎲 Что покрасить?</button>
       <input id="mini-q" type="search" placeholder="Поиск по названию, игре, коробке" value="${esc(minisUI.q)}" aria-label="Поиск">
     </div>
+    ${minisUI.game ? `<div class="muted" style="margin-bottom:10px">Игра: <b>${esc(minisUI.game)}</b> <button class="btn sm ghost" data-clear-game>✕ Показать все игры</button></div>` : ''}
+    <input type="file" id="mini-file" accept="image/*" hidden>
     <div id="mini-list" class="grid"></div>`;
   const list = () => {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
-    const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
+    const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.game || norm(m[MINI.game]) === norm(minisUI.game)) && (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
     $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') + shown.slice(0, 120).map(m => `<div class="card">
       ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
-      <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></div>
+      <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box] && 'коробка: ' + m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
         (i < 2 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`).join('') +
@@ -1838,6 +1851,9 @@ function renderMinis(el) {
       if (res) { db.minis.splice(db.minis.indexOf(dm), 1); minisUI.only = ''; }
       render();
     });
+    if (e.target.closest('[data-clear-game]')) { minisUI.game = ''; render(); }
+    const ph = e.target.closest('[data-photo-mini]');
+    if (ph) { minisUI.photoFor = ph.dataset.photoMini; $('#mini-file').click(); }
     if (e.target.closest('[data-all]')) { minisUI.only = ''; list(); }
     if (e.target.closest('#mini-pick')) {
       const pool = db.minis.filter(m => n(m, MINI.primed) > 0);
@@ -1847,6 +1863,16 @@ function renderMinis(el) {
     }
   };
   $('#mini-q').oninput = e => { minisUI.q = e.target.value; minisUI.only = ''; list(); };
+  $('#mini-file').onchange = async e => {
+    const f = e.target.files[0], m = db.minis.find(x => x[MINI.id] === minisUI.photoFor);
+    e.target.value = '';
+    if (!f || !m) return;
+    let data;
+    try { data = await shrinkPhoto(f, 900); } catch { return toast('Не удалось прочитать фото — нужен обычный снимок (JPEG, PNG)', true); }
+    const res = await send(() => ({ op: 'miniPhoto', id: m[MINI.id], data }), 'Фото заменено');
+    if (res) m[MINI.file] = res.file;
+    render();
+  };
   $('#add-mini').onsubmit = async e => {
     e.preventDefault();
     const f = e.target.elements, file = f.photo.files[0];

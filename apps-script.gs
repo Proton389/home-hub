@@ -155,6 +155,17 @@ function doPost(e) {
       if (req.to === 'paint') ms.getRange(mr, mh.indexOf('Покрашено') + 1).setValue(mpa + 1);
       return json({ ok: true });
     }
+    if (req.op === 'miniPhoto') {  // заменить фото миниатюры (JPEG в base64); старый файл — в корзину
+      if (!text(req.id, 40) || !text(req.data, 3000000)) return bad;
+      lock.waitLock(20000);
+      var pm = ss.getSheetByName(MINI_SHEET), pr = pm && findRow(pm, ['ID'], [req.id]);
+      if (!pr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
+      var pc = pm.getRange(pr, pm.getRange(1, 1, 1, pm.getLastColumn()).getDisplayValues()[0].indexOf('Файл') + 1), pf = saveJpeg(req.data, 'mini_' + req.id + '_' + Date.now() + '.jpg').getId();
+      var old = pc.getDisplayValues()[0][0];
+      pc.setValue(pf);
+      if (old) trashFile(old);
+      return json({ ok: true, file: pf });
+    }
     if (req.op === 'miniDelete') {  // строка и фото на Диске (в корзину)
       if (!text(req.id, 40)) return bad;
       lock.waitLock(20000);
