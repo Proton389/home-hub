@@ -11,6 +11,8 @@ var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'О
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий'];  // что хотим купить; «Голоса» — число от 0 до 10
+var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'Статус', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
+var MINI_STATUSES = ['Не грунтована', 'Грунтована', 'В работе', 'Покрашена'];
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -29,6 +31,7 @@ function doGet() {
     data.photos = readNamed(ss, PHOTOS_SHEET);
     data.sleeves = readNamed(ss, SLEEVES_SHEET);
     data.wishlist = readNamed(ss, WISH_SHEET);
+    data.minis = readNamed(ss, MINI_SHEET);
     return json(data);
   } catch (err) {
     return json({ error: String(err.message || err) });
@@ -124,16 +127,26 @@ function doPost(e) {
       lock.waitLock(20000);
       var lgp = ss.getSheetByName(LOG_SHEET);
       if (!lgp || !findRow(lgp, ['ID'], [req.id])) return json({ error: 'Такой записи в журнале нет — обновите страницу' });
-      var bytes = Utilities.base64Decode(req.data);
-      if (bytes[0] !== -1 || bytes[1] !== -40) return json({ error: 'Нужен JPEG' });  // FF D8; чужие файлы на Диск не принимаем
-      var ph = getOrCreate(ss, PHOTOS_SHEET, PHOTO_COLS);
-      if (readSheet(ph).filter(function (p) { return norm(p['ID']) === norm(req.id); }).length >= PHOTO_MAX) return json({ error: 'К партии можно добавить не больше ' + PHOTO_MAX + ' фото' });
-      var pf = DriveApp.getFoldersByName(PHOTO_FOLDER);
-      pf = pf.hasNext() ? pf.next() : DriveApp.createFolder(PHOTO_FOLDER);
-      var file = pf.createFile(Utilities.newBlob(bytes, 'image/jpeg', req.id + '_' + Date.now() + '.jpg'));
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);  // иначе сайт не покажет миниатюру
+      if (readNamed(ss, PHOTOS_SHEET).filter(function (p) { return norm(p['ID']) === norm(req.id); }).length >= PHOTO_MAX) return json({ error: 'К партии можно добавить не больше ' + PHOTO_MAX + ' фото' });
+      var file = saveJpeg(req.data, req.id + '_' + Date.now() + '.jpg'), ph = getOrCreate(ss, PHOTOS_SHEET, PHOTO_COLS);
       ph.appendRow([safe(req.id), file.getId()]);
       return json({ ok: true, file: file.getId() });
+    }
+    if (req.op === 'miniAdd') {  // новая миниатюра; фото (JPEG в base64) необязательно
+      if (!text(req.name, 200) || !text(req.game, 200, true) || !text(req.box, 100, true) || !text(req.data, 3000000, true) ||
+          !(req.count >= 1 && req.count <= 999 && req.count % 1 === 0) || MINI_STATUSES.indexOf(req.status) < 0) return bad;
+      lock.waitLock(20000);
+      var mid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mf = req.data ? saveJpeg(req.data, 'mini_' + mid + '.jpg').getId() : '';
+      getOrCreate(ss, MINI_SHEET, MINI_COLS).appendRow([mid, safe(req.name.trim()), safe(req.game.trim()), safe(req.box.trim()), req.count, req.status, mf]);
+      return json({ ok: true, id: mid, file: mf });
+    }
+    if (req.op === 'miniStatus') {
+      if (!text(req.id, 40) || MINI_STATUSES.indexOf(req.status) < 0) return bad;
+      lock.waitLock(20000);
+      var ms = ss.getSheetByName(MINI_SHEET), mr = ms && findRow(ms, ['ID'], [req.id]);
+      if (!mr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
+      ms.getRange(mr, ms.getRange(1, 1, 1, ms.getLastColumn()).getDisplayValues()[0].indexOf('Статус') + 1).setValue(req.status);
+      return json({ ok: true });
     }
     if (req.op === 'unphoto') {
       if (!text(req.id, 40) || !text(req.file, 200)) return bad;
@@ -179,6 +192,17 @@ function doPost(e) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+// JPEG из base64 → файл в папке с фото, открытый по ссылке (иначе сайт не покажет миниатюру)
+function saveJpeg(b64, name) {
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes[0] !== -1 || bytes[1] !== -40) throw new Error('Нужен JPEG');  // FF D8; чужие файлы на Диск не принимаем
+  var pf = DriveApp.getFoldersByName(PHOTO_FOLDER);
+  pf = pf.hasNext() ? pf.next() : DriveApp.createFolder(PHOTO_FOLDER);
+  var file = pf.createFile(Utilities.newBlob(bytes, 'image/jpeg', name));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file;
 }
 
 // Удаляет фото записи журнала: строки листа и файлы на Диске (в корзину)

@@ -451,3 +451,17 @@ t.post({ op: 'unlog', id: pid });
 assert.equal(t.get().photos.length, 0);
 assert.ok(Object.values(t.drive.files).every(f => f.trashed));
 console.log('photos ok');
+
+// миниатюры: нужен пароль, статус из списка, фото необязательно, статус меняется по ID
+t = setup();
+const mini = { op: 'miniAdd', name: 'Гоблин', game: 'Frostgrave', box: '3', count: 5, status: 'Грунтована', data: '' };
+assert.equal(t.post({ ...mini, password: 'nope' }).error, 'password');
+assert.equal(t.post({ ...mini, status: 'Красная' }).error, 'неверный запрос');
+assert.equal(t.post({ ...mini, count: 0 }).error, 'неверный запрос');
+const m1 = t.post(mini), m2 = t.post({ ...mini, name: 'Орк', data: jpg });
+assert.ok(m1.ok && !m1.file && m2.file);
+assert.deepEqual(t.get().minis.map(m => [m['Название'], m['Статус'], m['Файл']]), [['Гоблин', 'Грунтована', ''], ['Орк', 'Грунтована', m2.file]]);
+assert.ok(t.post({ op: 'miniStatus', id: m1.id, status: 'Покрашена' }).ok);
+assert.equal(t.get().minis[0]['Статус'], 'Покрашена');
+assert.match(t.post({ op: 'miniStatus', id: 'nope', status: 'Покрашена' }).error, /нет/);
+console.log('minis ok');

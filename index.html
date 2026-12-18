@@ -399,6 +399,8 @@ const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
+const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', status: 'Статус', file: 'Файл' };  // лист «Миниатюры»
+const MINI_ST = ['Не грунтована', 'Грунтована', 'В работе', 'Покрашена'];  // как в apps-script.gs
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -431,12 +433,15 @@ const BRANCHES = [
     { id: 'sleeves', title: 'Протекторы', render: renderSleeves },
     { id: 'links', title: 'Полезное', render: renderLinks },
   ] },
+  { id: 'minis', title: 'Миниатюры', icon: ICON.pin, subtitle: () => `${db.minis.reduce((n, m) => n + (parseInt(m[MINI.count]) || 1), 0)} шт. в ${db.minis.length} ${plural(db.minis.length, 'записи', 'записях', 'записях')}`, tabs: [
+    { id: 'list', title: 'Миниатюры', render: renderMinis },
+  ] },
   { id: 'wishlist', title: 'Вишлист', icon: ICON.star, subtitle: () => `${db.wishlist.length} ${plural(db.wishlist.length, 'игра', 'игры', 'игр')} в списке желаний`, tabs: [
     { id: 'list', title: 'Вишлист', render: renderWishlist },
   ] },
 ];
 
-let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [] };
+let db = { games: [], preorders: [], players: [], log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [], minis: [] };
 let branch, tab;
 
 const $ = s => document.querySelector(s);
@@ -468,7 +473,7 @@ async function fetchData() {
     try { localStorage.setItem(RELAY_KEY, '1'); } catch {}
   }
   if (data.error) throw new Error(data.error);
-  const fresh = { log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [], ...data };
+  const fresh = { log: [], ratings: [], sleeves: [], comments: [], photos: [], wishlist: [], minis: [], ...data };
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), db: fresh })); } catch {}
   $('#offline').hidden = true;
   return fresh;
@@ -1779,6 +1784,71 @@ function receivePreorder(p) {
 /* ---------- Вишлист ---------- */
 
 // Игры, которые хотим купить. Голос — +1 в столбце «Голоса» (до 10, без пароля); чем больше голосов, тем выше игра.
+// Миниатюры для покраса: смотреть может любой, добавлять и менять статус — с паролем (его спросит send)
+const minisUI = { st: '', q: '', only: '' };
+function renderMinis(el) {
+  const qty = m => parseInt(m[MINI.count]) || 1, sum = list => list.reduce((n, m) => n + qty(m), 0);
+  el.innerHTML = `
+    <form class="card add-row" id="add-mini">
+      <input name="name" placeholder="Название, например «Гоблин-лучник»" required maxlength="200" aria-label="Название">
+      <input name="game" placeholder="Игра или набор" maxlength="200" list="mini-games" aria-label="Игра или набор">
+      <datalist id="mini-games">${[...new Set([...db.games.map(g => g[COL.name]), ...db.minis.map(m => m[MINI.game])].filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+      <input name="box" placeholder="Коробка" maxlength="100" style="flex:0 1 130px" aria-label="Коробка">
+      <input name="count" type="number" min="1" max="999" value="1" style="flex:0 1 80px" aria-label="Количество">
+      <select name="status" aria-label="Статус">${MINI_ST.map(x => `<option>${x}</option>`).join('')}</select>
+      <input name="photo" type="file" accept="image/*" aria-label="Фото" style="flex:1 1 200px">
+      <button class="btn primary">Добавить</button>
+    </form>
+    <div class="add-row" style="margin:16px 0 4px">
+      <button class="btn sm ${minisUI.st ? '' : 'primary'}" data-st="">Все · ${sum(db.minis)}</button>
+      ${MINI_ST.map(x => `<button class="btn sm ${minisUI.st === x ? 'primary' : ''}" data-st="${x}">${x} · ${sum(db.minis.filter(m => m[MINI.status] === x))}</button>`).join('')}
+      <button class="btn sm" id="mini-pick" title="Случайная из грунтованных">🎲 Что покрасить?</button>
+      <input id="mini-q" type="search" placeholder="Поиск по названию, игре, коробке" value="${esc(minisUI.q)}" aria-label="Поиск">
+    </div>
+    <div id="mini-list" class="grid"></div>`;
+  const list = () => {
+    const q = norm(minisUI.q);
+    const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.st || m[MINI.status] === minisUI.st) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
+    $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') + shown.slice(0, 120).map(m => `<div class="card">
+      ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
+      <h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2>
+      <div class="muted">${esc([m[MINI.game], m[MINI.box] && 'коробка: ' + m[MINI.box]].filter(Boolean).join(' · '))}</div>
+      <select data-mini="${esc(m[MINI.id])}" aria-label="Статус" style="margin-top:8px">${MINI_ST.map(x => `<option ${x === m[MINI.status] ? 'selected' : ''}>${x}</option>`).join('')}</select></div>`).join('') +
+      (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
+  };
+  list();
+  el.onclick = e => {
+    const st = e.target.closest('[data-st]');
+    if (st) { minisUI.st = st.dataset.st; minisUI.only = ''; render(); }
+    if (e.target.closest('[data-all]')) { minisUI.only = ''; list(); }
+    if (e.target.closest('#mini-pick')) {
+      const pool = db.minis.filter(m => m[MINI.status] === 'Грунтована');
+      if (!pool.length) return toast('Грунтованных нет', true);
+      minisUI.only = pool[Math.floor(Math.random() * pool.length)][MINI.id];
+      list();
+    }
+  };
+  $('#mini-q').oninput = e => { minisUI.q = e.target.value; minisUI.only = ''; list(); };
+  $('#mini-list').onchange = async e => {
+    const m = db.minis.find(x => x[MINI.id] === e.target.dataset.mini), before = m?.[MINI.status];
+    if (!m) return;
+    m[MINI.status] = e.target.value;
+    if (!await send(() => ({ op: 'miniStatus', id: m[MINI.id], status: m[MINI.status] }), 'Статус сохранён')) m[MINI.status] = before;
+    render();
+  };
+  $('#add-mini').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, file = f.photo.files[0];
+    let data = '';
+    if (file) try { data = await shrinkPhoto(file, 900); } catch { return toast('Не удалось прочитать фото — нужен обычный снимок (JPEG, PNG)', true); }
+    const row = { name: f.name.value.trim(), game: f.game.value.trim(), box: f.box.value.trim(), count: +f.count.value || 1, status: f.status.value };
+    const res = await send(() => ({ op: 'miniAdd', ...row, data }), 'Добавлено');
+    if (!res) return;
+    db.minis.push({ [MINI.id]: res.id, [MINI.name]: row.name, [MINI.game]: row.game, [MINI.box]: row.box, [MINI.count]: row.count, [MINI.status]: row.status, [MINI.file]: res.file });
+    render();
+  };
+}
+
 function renderWishlist(el) {
   const items = db.wishlist.map((w, i) => ({ w, i, v: Math.min(10, parseInt(w[WISH.votes]) || 0) })).sort((a, b) => b.v - a.v || byName(a.w[WISH.name], b.w[WISH.name]));
   const safeUrl = u => /^https?:\/\//i.test(String(u).trim()) ? String(u).trim() : '';
