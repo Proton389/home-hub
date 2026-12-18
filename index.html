@@ -928,10 +928,10 @@ const kindsOf = g => splitNames(g[COL.kind]);
 // Уровни сложности для фильтра — по «весу» с BoardGameGeek; игры без сложности в них не попадают
 const LEVELS = ['Лёгкие', 'Средние', 'Сложные'], LEVEL_HINT = ['до 2 из 5', 'от 2 до 3', 'от 3 и выше'];
 const levelOf = g => { const w = num(g[COL.weight]); return !w ? '' : LEVELS[w < 2 ? 0 : w < 3 ? 1 : 2]; };
-// Метки на карточке: «Новинка» — добавлена не раньше NEW_DAYS дней назад, «Полка позора» — ни одной партии (снимается сама с первой записанной партией)
+// Метки на карточке: «Новинка» — добавлена не раньше NEW_DAYS дней назад, «Полка позора» — ни одной партии и уже не новинка (снимается сама с первой записанной партией)
 const NEW_DAYS = 90, MARKS = ['Новинка', 'Полка позора'];
 const addedOf = g => parseDate(g[COL.added]);
-const marksOf = g => [addedOf(g) > Date.now() - NEW_DAYS * 864e5 && MARKS[0], !playsOf(g[COL.name]) && MARKS[1]].filter(Boolean);
+const marksOf = g => { const isNew = addedOf(g) > Date.now() - NEW_DAYS * 864e5; return [isNew && MARKS[0], !isNew && !playsOf(g[COL.name]) && MARKS[1]].filter(Boolean); };
 const allKinds = () => [...new Set(db.games.flatMap(kindsOf))].sort(byName);  // кнопки фильтра — из того, что записано в таблице
 const SORTS = {
   name: ['По названию', (a, b) => byName(a[COL.name], b[COL.name])],
