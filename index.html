@@ -175,6 +175,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
+.game.primed { box-shadow: inset 4px 0 0 #8d97a6; }
 .game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted { isolation: isolate; }
 .game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted, .game.board, .dialog-body.board, .game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
 .game.shame::after, .dialog-body.shame::after { content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -1140,6 +1141,11 @@ function tierOf(g) {
   return rank < Math.ceil(.1 * all.length) ? 'diamond' : rank < Math.ceil(.35 * all.length) ? 'rare' : '';
 }
 // Все миниатюры игры покрашены
+// Все миниатюры игры уже в грунте или дальше (в работе, покрашены)
+const minisPrimed = name => {
+  const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), n = (m, k) => parseInt(m[k]) || 0;
+  return !!own.length && own.every(m => n(m, MINI.primed) + n(m, MINI.work) + n(m, MINI.painted) >= (n(m, MINI.count) || 1));
+};
 const minisDone = name => {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), q = m => parseInt(m[MINI.count]) || 1;
   return !!own.length && own.every(m => (parseInt(m[MINI.painted]) || 0) >= q(m));
@@ -1147,7 +1153,7 @@ const minisDone = name => {
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, dacha: /(^|[^а-яё])дач/.test(norm(g[COL.place])), painted: minisDone(g[COL.name]), board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
+  return { sleeved, dacha: /(^|[^а-яё])дач/.test(norm(g[COL.place])), painted: minisDone(g[COL.name]), primed: minisPrimed(g[COL.name]) && !minisDone(g[COL.name]), board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: одна бледная клякса в левом нижнем углу
@@ -1383,6 +1389,7 @@ document.addEventListener('click', e => {
 
 // Значки на щите знамени (поле 24×24)
 const GLYPH = {
+  drop: '<path d="M12 2.5s7 7.2 7 12a7 7 0 0 1-14 0c0-4.8 7-12 7-12z"/>',
   brush: '<path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="15.5" cy="15.5" r=".8"/>',
   sparkle: '<path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/>',
@@ -1418,6 +1425,12 @@ function paintBanner() {
   const tier = !all ? '' : painted === all ? 'gold' : !clean ? 'silver' : painted ? 'bronze' : '';
   const hint = { gold: 'Золото: все миниатюры покрашены', silver: 'Серебро: «новых» миниатюр не осталось — все уже в грунте или дальше', bronze: 'Бронза: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
   return tier ? gonf('p', tier, hint, GLYPH.brush) : '';
+}
+// В грунте: считаются и «в работе», и покрашенные — они уже загрунтованы. Доля: золото — все, серебро — от 90%, бронза — от половины.
+function primeBanner() {
+  const n = (m, k) => parseInt(m[k]) || 0, sum = f => db.minis.reduce((t, m) => t + f(m), 0);
+  const all = sum(m => n(m, MINI.count) || 1), primed = sum(m => n(m, MINI.primed) + n(m, MINI.work) + n(m, MINI.painted));
+  return mkGonf('prime', GLYPH.drop, byShare(primed, all), `загрунтовано ${primed} из ${all} миниатюр`);
 }
 
 // Остальные знамёна. Доля: золото — все, серебро — от 90%, бронза — от половины.
@@ -1464,11 +1477,11 @@ function fireBanner() {  // появляется, только если есть
 }
 // Какие знамёна где висят: вкладки раздела «Настольные игры» по id, остальные разделы — по id раздела
 const GONFS = {
-  picker: [sleevesBanner, paintBanner, shelfBanner, newbieBanner, rulesBanner, infoBanner],
-  sleeves: [sleevesBanner, paintBanner],
+  picker: [sleevesBanner, primeBanner, paintBanner, shelfBanner, newbieBanner, rulesBanner, infoBanner],
+  sleeves: [sleevesBanner, primeBanner, paintBanner],
   stats: [streakBanner, yearBanner, ratedBanner],
   preorders: [fireBanner],
-  minis: [paintBanner],
+  minis: [primeBanner, paintBanner],
 };
 
 function renderPicker(el) {
@@ -1999,11 +2012,15 @@ function showPlayer(name) {
   const rated = db.ratings.filter(r => norm(r[RATE.player]) === k && num(r[RATE.value]) && playedBy(r[RATE.game], name))
     .sort((a, b) => num(b[RATE.value]) - num(a[RATE.value]) || byName(a[RATE.game], b[RATE.game])).slice(0, 5);
   const x = playerExtras(name);
+  const byMe = db.minis.filter(m => splitNames(m[MINI.author]).some(a => norm(a) === k)), cnt = (m, c) => parseInt(m[c]) || 0;
+  const authored = byMe.reduce((t, m) => t + cnt(m, MINI.work) + cnt(m, MINI.painted), 0), paintedBy = byMe.reduce((t, m) => t + cnt(m, MINI.painted), 0);
+  const award = mkGonf('pa', GLYPH.brush, byCount(paintedBy, [5, 10, 20]), `покрасил ${paintedBy} ${plural(paintedBy, 'фигурку', 'фигурки', 'фигурок')}`);  // от 5: бронза, 10 — серебро, 20 — золото
   const recent = mine.map((e, i) => ({ e, i, d: parseDate(e[LOG.date]) })).sort((a, b) => (b.d ?? 0) - (a.d ?? 0) || b.i - a.i).slice(0, 5);
   const d = $('#dialog');
   d.innerHTML = `<div class="dialog-body">
     <div class="game-top"><h3 class="info-title">${leaders().has(k) ? leaderCrown : ''}${esc(name)}</h3><button class="btn icon ghost" id="close" aria-label="Закрыть">✕</button></div>
-    <div class="tiles profile">${tile(mine.length, plural(mine.length, 'партия', 'партии', 'партий'))}${tile(wins, plural(wins, 'победа', 'победы', 'побед'))}${tile(pct(wins, mine.length), 'доля побед')}${tile(last ? fmtDate(last) : '—', 'последняя партия', 'text')}</div>
+    <div class="tiles profile">${tile(mine.length, plural(mine.length, 'партия', 'партии', 'партий'))}${tile(wins, plural(wins, 'победа', 'победы', 'побед'))}${tile(pct(wins, mine.length), 'доля побед')}${tile(last ? fmtDate(last) : '—', 'последняя партия', 'text')}${tile(authored, `${plural(authored, 'фигурка', 'фигурки', 'фигурок')} — автор`)}</div>
+    ${award ? `<div class="gonfs" style="margin-top:12px">${award}</div>` : ''}
     ${mine.length ? `
     ${kinds.size ? `<div class="field"><span>По типам игр</span>${table(['Тип', 'Партий', 'Побед', '%'], rows(kinds))}</div>` : ''}
     <div class="field"><span>Чаще всего играет</span>${table(['Игра', 'Партий', 'Побед', '%'], rows(games).slice(0, 5))}</div>
