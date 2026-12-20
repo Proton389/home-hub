@@ -462,12 +462,14 @@ const m1 = t.post(mini), m2 = t.post({ ...mini, name: 'Орк', primed: 0, paint
 assert.ok(m1.ok && !m1.file && m2.file);
 const row = id => t.get().minis.find(m => m.ID === id), cnt = id => [row(id)['Количество'], row(id)['В грунте'], row(id)['Покрашено']].map(Number);
 assert.deepEqual(cnt(m1.id), [5, 2, 1]);
-assert.ok(t.post({ op: 'miniStep', id: m1.id, to: 'paint' }).ok);
+assert.match(t.post({ op: 'miniStep', id: m1.id, to: 'paint' }).error, /нет фигурок/);  // в работе пока никого
+assert.ok(t.post({ op: 'miniStep', id: m1.id, to: 'work' }).ok && t.post({ op: 'miniStep', id: m1.id, to: 'paint' }).ok);
 assert.deepEqual(cnt(m1.id), [5, 1, 2]);
 assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);  // новая → в грунте
 assert.deepEqual(cnt(m2.id), [5, 1, 0]);
-assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'paint' }).ok);
-assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'paint' }).error, /нет фигурок/);  // в грунте больше нет
+assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'work' }).ok);
+assert.equal(row(m2.id)['В работе'], '1');
+assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'work' }).error, /нет фигурок/);  // в грунте больше нет
 for (let i = 0; i < 4; i++) assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);
 assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).error, /нет фигурок/);  // новых больше нет
 assert.match(t.post({ op: 'miniStep', id: 'nope', to: 'paint' }).error, /нет/);
@@ -480,7 +482,7 @@ assert.equal(t.get().minis.length, 0);
 t = setup();
 t.sheets.push(new FakeSheet(777, 'Миниатюры', [['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'Статус', 'Файл'], ['a', 'Паладин', '', '', '5', 'Грунтована', 'f1'], ['b', 'Эльф', '', '', '3', 'Покрашена', ''], ['c', 'Гном', '', '', '2', 'Не грунтована', '']]));
 assert.deepEqual(t.get().minis.map(m => [m['В грунте'], m['Покрашено'], m['Файл']]), [['5', '0', 'f1'], ['0', '3', ''], ['0', '0', '']]);
-assert.ok(t.post({ op: 'miniStep', id: 'a', to: 'paint' }).ok);  // шаг работает на переведённом листе (столбцы не по порядку MINI_COLS)
+assert.ok(t.post({ op: 'miniStep', id: 'a', to: 'work' }).ok && t.post({ op: 'miniStep', id: 'a', to: 'paint' }).ok);  // шаг работает на переведённом листе (столбцы не по порядку MINI_COLS)
 assert.deepEqual(t.get().minis.map(m => [m['Название'], m['В грунте'], m['Покрашено']]), [['Паладин', '4', '1'], ['Эльф', '0', '3'], ['Гном', '0', '0']]);
 console.log('minis ok');
 // замена фото миниатюры: старый файл в корзину, чужие файлы не принимаются

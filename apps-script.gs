@@ -11,8 +11,8 @@ var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'О
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена'];  // что хотим купить; «Голоса» — число от 0 до 10
-var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'Покрашено', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
-// «В грунте» и «Покрашено» — сколько фигурок сейчас на этом этапе; новые = «Количество» − эти два (отдельно не хранятся)
+var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'В работе', 'Покрашено', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
+// «В грунте», «В работе» и «Покрашено» — сколько фигурок сейчас на этом этапе; новые = «Количество» − эти два (отдельно не хранятся)
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
 var GAME_NAME = 'Название', GAME_PLAYS = 'Партий';               // Лист1
@@ -134,25 +134,26 @@ function doPost(e) {
       return json({ ok: true, file: file.getId() });
     }
     if (req.op === 'miniAdd') {  // новая миниатюра; фото (JPEG в base64) необязательно
-      var mg = req.primed || 0, mp = req.painted || 0;
+      var mg = req.primed || 0, mw = req.work || 0, mp = req.painted || 0;
       if (!text(req.name, 200) || !text(req.game, 200, true) || !text(req.box, 100, true) || !text(req.data, 3000000, true) ||
-          !(req.count >= 1 && req.count <= 999) || [req.count, mg, mp].some(function (n) { return n % 1 !== 0 || n < 0; }) || mg + mp > req.count) return bad;
+          !(req.count >= 1 && req.count <= 999) || [req.count, mg, mw, mp].some(function (n) { return n % 1 !== 0 || n < 0; }) || mg + mw + mp > req.count) return bad;
       lock.waitLock(20000);
       var mid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mf = req.data ? saveJpeg(req.data, 'mini_' + mid + '.jpg').getId() : '';
-      var msh = getOrCreate(ss, MINI_SHEET, MINI_COLS), mrow = { 'ID': mid, 'Название': safe(req.name.trim()), 'Игра': safe(req.game.trim()), 'Коробка': safe(req.box.trim()), 'Количество': req.count, 'В грунте': mg, 'Покрашено': mp, 'Файл': mf };
+      var msh = getOrCreate(ss, MINI_SHEET, MINI_COLS), mrow = { 'ID': mid, 'Название': safe(req.name.trim()), 'Игра': safe(req.game.trim()), 'Коробка': safe(req.box.trim()), 'Количество': req.count, 'В грунте': mg, 'В работе': mw, 'Покрашено': mp, 'Файл': mf };
       msh.appendRow(msh.getRange(1, 1, 1, msh.getLastColumn()).getDisplayValues()[0].map(function (h) { return h in mrow ? mrow[h] : ''; }));
       return json({ ok: true, id: mid, file: mf });
     }
-    if (req.op === 'miniStep') {  // одна фигурка на шаг вперёд: новая → в грунте (to = 'prime'), в грунте → покрашена ('paint')
-      if (!text(req.id, 40) || ['prime', 'paint'].indexOf(req.to) < 0) return bad;
+    if (req.op === 'miniStep') {  // одна фигурка на шаг вперёд: новая → в грунте (to = 'prime'), в грунте → в работе ('work') → покрашена ('paint')
+      if (!text(req.id, 40) || ['prime', 'work', 'paint'].indexOf(req.to) < 0) return bad;
       lock.waitLock(20000);
       var ms = ss.getSheetByName(MINI_SHEET), mr = ms && findRow(ms, ['ID'], [req.id]);
       if (!mr) return json({ error: 'Такой миниатюры нет — обновите страницу' });
+      getOrCreate(ss, MINI_SHEET, MINI_COLS);  // у старого листа ещё нет «В работе»
       var mh = ms.getRange(1, 1, 1, ms.getLastColumn()).getDisplayValues()[0], mv = ms.getRange(mr, 1, 1, mh.length).getDisplayValues()[0];
-      var mn = function (h) { return parseInt(mv[mh.indexOf(h)], 10) || 0; }, mc = mn('Количество'), mgr = mn('В грунте'), mpa = mn('Покрашено');
-      if (req.to === 'prime' ? mc - mgr - mpa < 1 : mgr < 1) return json({ error: 'Для этого шага нет фигурок — обновите страницу' });
-      ms.getRange(mr, mh.indexOf('В грунте') + 1).setValue(req.to === 'prime' ? mgr + 1 : mgr - 1);
-      if (req.to === 'paint') ms.getRange(mr, mh.indexOf('Покрашено') + 1).setValue(mpa + 1);
+      var mn = function (h) { return parseInt(mv[mh.indexOf(h)], 10) || 0; }, mcol = { prime: 'В грунте', work: 'В работе', paint: 'Покрашено' }, from = { work: 'prime', paint: 'work' }[req.to];
+      if (from ? mn(mcol[from]) < 1 : mn('Количество') - mn('В грунте') - mn('В работе') - mn('Покрашено') < 1) return json({ error: 'Для этого шага нет фигурок — обновите страницу' });
+      if (from) ms.getRange(mr, mh.indexOf(mcol[from]) + 1).setValue(mn(mcol[from]) - 1);
+      ms.getRange(mr, mh.indexOf(mcol[req.to]) + 1).setValue(mn(mcol[req.to]) + 1);
       return json({ ok: true });
     }
     if (req.op === 'miniPhoto') {  // заменить фото миниатюры (JPEG в base64); старый файл — в корзину

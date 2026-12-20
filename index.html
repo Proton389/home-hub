@@ -566,7 +566,7 @@ const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
-const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', painted: 'Покрашено', file: 'Файл' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
+const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', work: 'В работе', painted: 'Покрашено', file: 'Файл' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -1414,9 +1414,9 @@ function sleevesBanner() {
 // Покраска миниатюр: gold — все покрашены, silver — «новых» не осталось (все хотя бы в грунте), bronze — хоть одна покрашена.
 function paintBanner() {
   const n = (m, k) => parseInt(m[k]) || 0, q = m => parseInt(m[MINI.count]) || 1, sum = f => db.minis.reduce((t, m) => t + f(m), 0);
-  const all = sum(q), painted = sum(m => n(m, MINI.painted)), clean = sum(m => Math.max(0, q(m) - n(m, MINI.primed) - n(m, MINI.painted)));
+  const all = sum(q), painted = sum(m => n(m, MINI.painted)), clean = sum(m => Math.max(0, q(m) - n(m, MINI.primed) - n(m, MINI.work) - n(m, MINI.painted)));
   const tier = !all ? '' : painted === all ? 'gold' : !clean ? 'silver' : painted ? 'bronze' : '';
-  const hint = { gold: 'Золото: все миниатюры покрашены', silver: 'Серебро: «новых» миниатюр не осталось — все в грунте или покрашены', bronze: 'Бронза: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
+  const hint = { gold: 'Золото: все миниатюры покрашены', silver: 'Серебро: «новых» миниатюр не осталось — все уже в грунте или дальше', bronze: 'Бронза: часть миниатюр уже покрашена' }[tier] + ` (покрашено ${painted} из ${all})`;
   return tier ? gonf('p', tier, hint, GLYPH.brush) : '';
 }
 
@@ -2223,7 +2223,7 @@ document.addEventListener('click', e => {  // раздел «Миниатюры�
 });
 function renderMinis(el) {
   const qty = m => parseInt(m[MINI.count]) || 1, n = (m, k) => parseInt(m[k]) || 0, sum = list => list.reduce((t, m) => t + qty(m), 0);
-  const STAGES = [['clean', 'Новая', m => Math.max(0, qty(m) - n(m, MINI.primed) - n(m, MINI.painted))], ['prime', 'В грунте', m => n(m, MINI.primed)], ['paint', 'Покрашено', m => n(m, MINI.painted)]];
+  const STAGES = [['clean', 'Новая', m => Math.max(0, qty(m) - n(m, MINI.primed) - n(m, MINI.work) - n(m, MINI.painted))], ['prime', 'В грунте', m => n(m, MINI.primed)], ['work', 'В работе', m => n(m, MINI.work)], ['paint', 'Покрашено', m => n(m, MINI.painted)]];
   const total = i => db.minis.reduce((t, m) => t + STAGES[i][2](m), 0);
   el.innerHTML = `
     <form class="card add-row" id="add-mini">
@@ -2233,6 +2233,7 @@ function renderMinis(el) {
       <input name="box" placeholder="Коробка" maxlength="100" style="flex:0 1 130px" aria-label="Коробка">
       <input name="count" type="number" min="1" max="999" value="1" style="flex:0 1 80px" aria-label="Количество">
       <input name="primed" type="number" min="0" max="999" placeholder="в грунте" title="Из них в грунте" style="flex:0 1 100px" aria-label="Из них в грунте">
+      <input name="work" type="number" min="0" max="999" placeholder="в работе" title="Из них в работе" style="flex:0 1 100px" aria-label="Из них в работе">
       <input name="painted" type="number" min="0" max="999" placeholder="покрашено" title="Из них покрашено" style="flex:0 1 110px" aria-label="Из них покрашено">
       <input name="photo" type="file" accept="image/*" aria-label="Фото" style="flex:1 1 200px">
       <button class="btn primary">Добавить</button>
@@ -2252,7 +2253,7 @@ function renderMinis(el) {
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
-        (i < 2 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`;
+        (i < STAGES.length - 1 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`;
   const list = () => {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
@@ -2277,8 +2278,9 @@ function renderMinis(el) {
     const step = e.target.closest('[data-step]'), sm = step && db.minis.find(x => x[MINI.id] === step.dataset.step);
     if (sm) {
       const to = step.dataset.to, snap = { ...sm };
-      sm[MINI.primed] = n(sm, MINI.primed) + (to === 'prime' ? 1 : -1);
-      if (to === 'paint') sm[MINI.painted] = n(sm, MINI.painted) + 1;
+      const col = { prime: MINI.primed, work: MINI.work, paint: MINI.painted }, from = { work: 'prime', paint: 'work' }[to];
+      if (from) sm[col[from]] = n(sm, col[from]) - 1;
+      sm[col[to]] = n(sm, col[to]) + 1;
       render();
       send(() => ({ op: 'miniStep', id: sm[MINI.id], to }), 'Сохранено').then(res => { if (!res) { Object.assign(sm, snap); render(); } });
     }
@@ -2314,11 +2316,11 @@ function renderMinis(el) {
     const f = e.target.elements, file = f.photo.files[0];
     let data = '';
     if (file) try { data = await shrinkPhoto(file, 900); } catch { return toast('Не удалось прочитать фото — нужен обычный снимок (JPEG, PNG)', true); }
-    const row = { name: f.name.value.trim(), game: f.game.value.trim(), box: f.box.value.trim(), count: +f.count.value || 1, primed: +f.primed.value || 0, painted: +f.painted.value || 0 };
-    if (row.primed + row.painted > row.count) return toast('«В грунте» и «покрашено» вместе не могут быть больше количества', true);
+    const row = { name: f.name.value.trim(), game: f.game.value.trim(), box: f.box.value.trim(), count: +f.count.value || 1, primed: +f.primed.value || 0, work: +f.work.value || 0, painted: +f.painted.value || 0 };
+    if (row.primed + row.work + row.painted > row.count) return toast('«В грунте», «в работе» и «покрашено» вместе не могут быть больше количества', true);
     const res = await send(() => ({ op: 'miniAdd', ...row, data }), 'Добавлено');
     if (!res) return;
-    db.minis.push({ [MINI.id]: res.id, [MINI.name]: row.name, [MINI.game]: row.game, [MINI.box]: row.box, [MINI.count]: row.count, [MINI.primed]: row.primed, [MINI.painted]: row.painted, [MINI.file]: res.file });
+    db.minis.push({ [MINI.id]: res.id, [MINI.name]: row.name, [MINI.game]: row.game, [MINI.box]: row.box, [MINI.count]: row.count, [MINI.primed]: row.primed, [MINI.work]: row.work, [MINI.painted]: row.painted, [MINI.file]: res.file });
     render();
   };
 }
