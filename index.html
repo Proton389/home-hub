@@ -2242,7 +2242,7 @@ function renderMinis(el) {
       <button class="btn sm ${minisUI.st ? '' : 'primary'}" data-st="">Все · ${sum(db.minis)}</button>
       ${STAGES.map(([k, label], i) => `<button class="btn sm ${minisUI.st === k ? 'primary' : ''}" data-st="${k}">${label} · ${total(i)}</button>`).join('')}
       <button class="btn sm" id="mini-pick" title="Случайная из грунтованных">🎲 Что покрасить?</button>
-      <select id="mini-group" aria-label="Группировка" style="flex:0 1 160px"><option value="">Без группировки</option><option value="game" ${minisUI.group === 'game' ? 'selected' : ''}>По игре</option><option value="box" ${minisUI.group === 'box' ? 'selected' : ''}>По коробке</option></select>
+      <select id="mini-group" aria-label="Группировка" style="flex:0 1 160px"><option value="">Без группировки</option><option value="game" ${minisUI.group === 'game' ? 'selected' : ''}>По игре</option></select>
       <input id="mini-q" type="search" placeholder="Поиск по названию, игре, коробке" value="${esc(minisUI.q)}" aria-label="Поиск">
     </div>
     ${minisUI.game ? `<div class="muted" style="margin-bottom:10px">Игра: <b>${esc(minisUI.game)}</b> <button class="btn sm ghost" data-clear-game>✕ Показать все игры</button></div>` : ''}
@@ -2259,12 +2259,12 @@ function renderMinis(el) {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
     const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.game || norm(m[MINI.game]) === norm(minisUI.game)) && (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
-    const cap = shown.slice(0, 120), grid = ms => `<div class="grid">${ms.map(card).join('')}</div>`, by = minisUI.group && (minisUI.group === 'game' ? MINI.game : MINI.box);
+    const cap = shown.slice(0, 120), grid = ms => `<div class="grid">${ms.map(card).join('')}</div>`, by = minisUI.group === 'game' && MINI.game;  // коробка — часть игры: отдельной группировки нет, внутри игры карточки идут по коробкам
     const groups = new Map();
     if (by) cap.forEach(m => { const k = String(m[by] ?? '').trim(); (groups.get(k) ?? groups.set(k, []).get(k)).push(m); });
     const key = k => minisUI.group + ':' + k;
     $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') +
-      (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || (minisUI.group === 'game' ? 'Без игры' : 'Без коробки'))}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${grid(ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
+      (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => [k, ms.sort((a, b) => !a[MINI.box] - !b[MINI.box] || byName(a[MINI.box] ?? '', b[MINI.box] ?? ''))]).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || 'Без игры')}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${grid(ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
       (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
   };
   $('#mini-list').addEventListener('toggle', e => {  // свёрнутые группы запоминаются, пока открыт сайт
