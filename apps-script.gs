@@ -11,7 +11,7 @@ var RATINGS_SHEET = 'Оценки', RATING_COLS = ['Игра', 'Игрок', 'О
 var COMMENTS_SHEET = 'Комментарии', COMMENT_COLS = ['ID', 'Игрок', 'Комментарий'];  // комментарии участников к партиям; ID — запись журнала
 var PHOTOS_SHEET = 'Фото', PHOTO_COLS = ['ID', 'Файл'], PHOTO_FOLDER = 'Домашний хаб — фото', PHOTO_MAX = 12;  // фото партий: ID записи журнала и id файла на Диске
 var WISH_SHEET = 'Вишлист', WISH_COLS = ['Название', 'Ссылка', 'Голоса', 'Комментарий', 'Цена'];  // что хотим купить; «Голоса» — число от 0 до 10
-var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'В работе', 'Покрашено', 'Файл'];  // миниатюры для покраса; «Файл» — id фото на Диске
+var MINI_SHEET = 'Миниатюры', MINI_COLS = ['ID', 'Название', 'Игра', 'Коробка', 'Количество', 'В грунте', 'В работе', 'Покрашено', 'Файл', 'Автор'];  // миниатюры для покраса; «Файл» — id фото на Диске
 // «В грунте», «В работе» и «Покрашено» — сколько фигурок сейчас на этом этапе; новые = «Количество» − эти два (отдельно не хранятся)
 var SLEEVES_SHEET = 'Протекторы', SLEEVE_COLS = ['Название', 'Размер', 'Количество'];  // запас протекторов: «Mayday Standard», «63,5×88», 100
 // Столбцы-счётчики: скрипт пересчитывает их из журнала, руками их менять бесполезно
@@ -166,6 +166,15 @@ function doPost(e) {
       pc.setValue(pf);
       if (old) trashFile(old);
       return json({ ok: true, file: pf });
+    }
+    if (req.op === 'miniAuthor') {  // кто красит / покрасил фигурку; пусто — стереть
+      if (!text(req.id, 40) || !text(req.author, 100, true)) return bad;
+      lock.waitLock(20000);
+      getOrCreate(ss, MINI_SHEET, MINI_COLS);  // у старого листа ещё нет «Автор»
+      var ma = ss.getSheetByName(MINI_SHEET), mar = findRow(ma, ['ID'], [req.id]);
+      if (!mar) return json({ error: 'Такой миниатюры нет — обновите страницу' });
+      ma.getRange(mar, ma.getRange(1, 1, 1, ma.getLastColumn()).getDisplayValues()[0].indexOf('Автор') + 1).setValue(safe(req.author.trim()));
+      return json({ ok: true });
     }
     if (req.op === 'miniDelete') {  // строка и фото на Диске (в корзину)
       if (!text(req.id, 40)) return bad;

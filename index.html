@@ -566,7 +566,7 @@ const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
 const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
-const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', work: 'В работе', painted: 'Покрашено', file: 'Файл' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
+const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', work: 'В работе', painted: 'Покрашено', file: 'Файл', author: 'Автор' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
 const PL = { name: 'Игрок', games: 'Партий', wins: 'Побед' };
 const LOG = { id: 'ID', date: 'Дата', game: 'Игра', players: 'Игроки', winners: 'Победители', note: 'Заметка', scores: 'Очки' };  // лист «Журнал»
@@ -2253,7 +2253,8 @@ function renderMinis(el) {
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
       <div class="muted">${esc([m[MINI.game], m[MINI.box]].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
-        (i < STAGES.length - 1 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div></div>`;
+        (i < STAGES.length - 1 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div>
+      ${n(m, MINI.work) + n(m, MINI.painted) ? `<input data-author="${esc(m[MINI.id])}" value="${esc(m[MINI.author] || '')}" maxlength="100" placeholder="автор" title="Кто красит / покрасил" aria-label="Автор покраса" style="margin-top:8px;width:100%;max-width:160px">` : ''}</div>`;
   const list = () => {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
@@ -2301,6 +2302,13 @@ function renderMinis(el) {
     }
   };
   $('#mini-q').oninput = e => { minisUI.q = e.target.value; minisUI.only = ''; list(); };
+  el.addEventListener('change', e => {
+    const a = e.target.closest('[data-author]'), m = a && db.minis.find(x => x[MINI.id] === a.dataset.author);
+    if (!m) return;
+    const old = m[MINI.author] || '', author = a.value.trim();
+    m[MINI.author] = author;
+    send(() => ({ op: 'miniAuthor', id: m[MINI.id], author }), 'Сохранено').then(res => { if (!res) { m[MINI.author] = old; render(); } });
+  });
   $('#mini-file').onchange = async e => {
     const f = e.target.files[0], m = db.minis.find(x => x[MINI.id] === minisUI.photoFor);
     e.target.value = '';

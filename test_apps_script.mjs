@@ -473,6 +473,9 @@ assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'work' }).error, /нет ф
 for (let i = 0; i < 4; i++) assert.ok(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).ok);
 assert.match(t.post({ op: 'miniStep', id: m2.id, to: 'prime' }).error, /нет фигурок/);  // новых больше нет
 assert.match(t.post({ op: 'miniStep', id: 'nope', to: 'paint' }).error, /нет/);
+assert.ok(t.post({ op: 'miniAuthor', id: m1.id, author: ' Даня ' }).ok);
+assert.equal(row(m1.id)['Автор'], 'Даня');
+assert.match(t.post({ op: 'miniAuthor', id: 'nope', author: 'x' }).error, /нет/);
 assert.equal(t.post({ op: 'miniStep', id: m1.id, to: 'back' }).error, 'неверный запрос');
 assert.match(t.post({ op: 'miniDelete', id: 'nope' }).error, /нет/);
 assert.ok(t.post({ op: 'miniDelete', id: m2.id }).ok && t.drive.files[m2.file].trashed);
