@@ -2246,6 +2246,7 @@ function renderMinis(el) {
     <form class="card add-row" id="add-mini">
       <input name="name" placeholder="Название, например «Гоблин-лучник»" required maxlength="200" aria-label="Название">
       <input name="game" placeholder="Игра или набор" maxlength="200" list="mini-games" aria-label="Игра или набор">
+      <datalist id="mini-authors">${allPlayers().map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
       <datalist id="mini-games">${[...new Set([...db.games.map(g => g[COL.name]), ...db.minis.map(m => m[MINI.game])].filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
       <input name="box" placeholder="Коробка" maxlength="100" style="flex:0 1 130px" aria-label="Коробка">
       <input name="count" type="number" min="1" max="999" value="1" style="flex:0 1 80px" aria-label="Количество">
@@ -2271,7 +2272,7 @@ function renderMinis(el) {
       <div class="muted">${esc([m[MINI.game], m[MINI.box] || (m[MINI.game] && 'База')].filter(Boolean).join(' · '))}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
         (i < STAGES.length - 1 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div>
-      ${n(m, MINI.work) + n(m, MINI.painted) ? `<input data-author="${esc(m[MINI.id])}" value="${esc(m[MINI.author] || '')}" maxlength="100" placeholder="автор" title="Кто красит / покрасил" aria-label="Автор покраса" style="margin-top:8px;width:100%;max-width:160px">` : ''}</div>`;
+      ${n(m, MINI.work) + n(m, MINI.painted) ? `<input data-author="${esc(m[MINI.id])}" list="mini-authors" value="${esc(m[MINI.author] || '')}" maxlength="100" placeholder="автор" title="Кто красит / покрасил" aria-label="Автор покраса" style="margin-top:8px;width:100%;max-width:160px">` : ''}</div>`;
   const list = () => {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
