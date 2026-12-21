@@ -175,6 +175,8 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 @keyframes landed { 0% { scale: .92; } 60% { scale: 1.04; } 100% { scale: 1; } }
 .game.landed { animation: landed .35s ease-out; }
 /* Полка позора (ни одной партии): паутина в углу и пыль. Новинка: блик и золотые четырёхконечные звёздочки */
+.xlink { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.xlink:hover { color: var(--accent); }
 .game.primed { box-shadow: inset 4px 0 0 #8d97a6; }
 .game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted { isolation: isolate; }
 .game.dacha, .dialog-body.dacha, .game.painted, .dialog-body.painted, .game.board, .dialog-body.board, .game.shame, .game.forgot, .game.fresh, .game.rare, .game.diamond, .dialog-body.shame, .dialog-body.forgot, .dialog-body.fresh, .dialog-body.rare, .dialog-body.diamond { position: relative; }
@@ -1563,6 +1565,14 @@ function renderPicker(el) {
 }
 
 // Легенда: что означают оформления карточек
+// Кросс-ссылки: название игры → «Подробнее», имя игрока → профиль
+document.addEventListener('click', e => {
+  const a = e.target.closest('.xlink'); if (!a) return;
+  e.preventDefault();
+  if (a.dataset.pl) return showPlayer(a.dataset.pl);
+  const g = db.games.find(x => norm(x[COL.name]) === norm(a.dataset.gl));
+  if (g) showGame(g);
+});
 function showLegend() {
   const d = $('#dialog'), rows = [
     ['<span class="shield-badge"></span>', 'Щит', 'карты в протекторах. Тусклый серый щит — игру ещё ни разу не играли'],
@@ -1570,6 +1580,7 @@ function showLegend() {
     ['◉', 'Пульсирующая рамка', 'карты без протекторов, которые пора упаковать в первую очередь'],
     ['⬢', 'Игровая плитка', 'срезанные углы и бронзовая кайма: в столбце «карты» стоит 0, карт в игре нет'],
     ['🧰', 'Картонная коробка', 'игра лежит на даче — собрана для перевозки'],
+    ['💧', 'Знамя «в грунте»', 'в шапке раздела миниатюр: бронза, серебро и золото по доле загрунтованных (в работе и покрашенные тоже считаются)'],
     ['🎨', 'Клякса краски', 'все миниатюры этой игры покрашены'],
     ['🕸️', 'Паутина и пыль', `«${MARKS[1]}»: ни одной партии`],
     ['📜', 'Пожелтевшая бумага', `«${MARKS[2]}»: играли, но последняя партия была больше года назад`],
@@ -2008,8 +2019,8 @@ function showPlayer(name) {
   }
   const wins = mine.filter(won).length, last = mine.map(e => parseDate(e[LOG.date])).filter(Boolean).sort((a, b) => b - a)[0];
   const rows = map => [...map.values()].sort((a, b) => b.n - a.n || byName(a.name, b.name));
-  const table = (head, list) => `<div class="table-wrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${list.map(x =>
-    `<tr><td>${esc(x.name)}</td><td>${x.n}</td><td>${x.w}</td><td>${pct(x.w, x.n)}</td></tr>`).join('')}</tbody></table></div>`;
+  const table = (head, list, link) => `<div class="table-wrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${list.map(x =>
+    `<tr><td>${link ? `<a class="xlink" data-gl="${esc(x.name)}">${esc(x.name)}</a>` : esc(x.name)}</td><td>${x.n}</td><td>${x.w}</td><td>${pct(x.w, x.n)}</td></tr>`).join('')}</tbody></table></div>`;
   const rated = db.ratings.filter(r => norm(r[RATE.player]) === k && num(r[RATE.value]) && playedBy(r[RATE.game], name))
     .sort((a, b) => num(b[RATE.value]) - num(a[RATE.value]) || byName(a[RATE.game], b[RATE.game])).slice(0, 5);
   const x = playerExtras(name);
@@ -2024,16 +2035,16 @@ function showPlayer(name) {
     ${award ? `<div class="gonfs" style="margin-top:12px">${award}</div>` : ''}
     ${mine.length ? `
     ${kinds.size ? `<div class="field"><span>По типам игр</span>${table(['Тип', 'Партий', 'Побед', '%'], rows(kinds))}</div>` : ''}
-    <div class="field"><span>Чаще всего играет</span>${table(['Игра', 'Партий', 'Побед', '%'], rows(games).slice(0, 5))}</div>
+    <div class="field"><span>Чаще всего играет</span>${table(['Игра', 'Партий', 'Побед', '%'], rows(games).slice(0, 5), true)}</div>
     <div class="field"><span>Серии побед</span><div>Сейчас: <b>${x.streak}</b> · самая длинная: <b>${x.longest}</b></div></div>
     <div class="field"><span>Коронная игра</span>${x.crown ? `<div class="crown-game"><span class="crown">👑</span><span><b>${esc(x.crown.name)}</b> — ${pct(x.crown.w, x.crown.n)} побед (${x.crown.w} из ${x.crown.n})</span></div>` : '<div class="muted">Появится после победы в игре, сыгранной от 3 раз (кооперативы не в счёт)</div>'}</div>
     ${x.rivals.length ? `<div class="field"><span>Соперники (без кооперативов)</span><div class="table-wrap"><table><thead><tr><th>С кем</th><th>Партий</th><th title="Партии, где выиграл только один из двоих">Счёт</th></tr></thead><tbody>${x.rivals.slice(0, 5).map(r =>
       `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.w} : ${r.l}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
     ${x.records.length ? `<div class="field"><span>Личные рекорды по очкам</span><div class="table-wrap"><table><thead><tr><th>Игра</th><th>Очки</th><th></th></tr></thead><tbody>${x.records.map(r =>
-      `<tr><td>${esc(r.game)}</td><td class="pts">${esc(r.v)}</td><td>${r.house ? `<span class="winner">${ICON.trophy}рекорд дома</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
-    <div class="field"><span>Лучшие оценки</span>${rated.length ? `<div class="ratings">${rated.map(r => `<div class="rate-row"><span>${esc(String(r[RATE.game]).trim())}</span><span class="stars-text">${'★'.repeat(num(r[RATE.value]))}</span></div>`).join('')}</div>` : '<div class="muted">Оценок пока нет</div>'}</div>
+      `<tr><td><a class="xlink" data-gl="${esc(r.game)}">${esc(r.game)}</a></td><td class="pts">${esc(r.v)}</td><td>${r.house ? `<span class="winner">${ICON.trophy}рекорд дома</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+    <div class="field"><span>Лучшие оценки</span>${rated.length ? `<div class="ratings">${rated.map(r => `<div class="rate-row"><span><a class="xlink" data-gl="${esc(String(r[RATE.game]).trim())}">${esc(String(r[RATE.game]).trim())}</a></span><span class="stars-text">${'★'.repeat(num(r[RATE.value]))}</span></div>`).join('')}</div>` : '<div class="muted">Оценок пока нет</div>'}</div>
     <div class="field"><span>Последние партии</span><ul class="log">${recent.map(({ e }) => { const s = parseScores(e[LOG.scores]).get(k);
-      return `<li><div class="log-date">${esc(e[LOG.date])}</div><div><div class="log-game">${esc(e[LOG.game])}</div><div class="muted">${won(e) ? `<span class="winner">${ICON.trophy}победа</span>` : 'без победы'}${s != null ? ` · очки <span class="pts">${esc(s)}</span>` : ''}</div></div></li>`; }).join('')}</ul></div>`
+      return `<li><div class="log-date">${esc(e[LOG.date])}</div><div><div class="log-game"><a class="xlink" data-gl="${esc(e[LOG.game])}">${esc(e[LOG.game])}</a></div><div class="muted">${won(e) ? `<span class="winner">${ICON.trophy}победа</span>` : 'без победы'}${s != null ? ` · очки <span class="pts">${esc(s)}</span>` : ''}</div></div></li>`; }).join('')}</ul></div>`
     : '<div class="empty">Пока ни одной партии в журнале</div>'}
   </div>`;
   $('#close').onclick = () => d.close();
@@ -2270,10 +2281,10 @@ function renderMinis(el) {
   const card = m => `<div class="card mini${n(m, MINI.painted) >= qty(m) ? ' done' : ''}" style="--p:${Math.min(100, n(m, MINI.painted) / qty(m) * 100)}%">
       ${m[MINI.file] ? `<a href="${photoUrl(m[MINI.file], 1200)}" data-zoom target="_blank" rel="noopener"><img loading="lazy" src="${photoUrl(m[MINI.file], 400)}" alt="" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px"></a>` : ''}
       <div class="card-head"><h2>${esc(m[MINI.name])}${qty(m) > 1 ? ` · ${qty(m)} шт.` : ''}</h2><span><button class="btn icon ghost" data-photo-mini="${esc(m[MINI.id])}" title="${m[MINI.file] ? 'Заменить фото' : 'Добавить фото'}" aria-label="Заменить фото">📷</button><button class="btn icon ghost" data-del-mini="${esc(m[MINI.id])}" title="Удалить" aria-label="Удалить">${ICON.trash}</button></span></div>
-      <div class="muted">${esc([m[MINI.game], m[MINI.box] || (m[MINI.game] && 'База')].filter(Boolean).join(' · '))}</div>
+      <div class="muted">${[m[MINI.game] && `<a class="xlink" data-gl="${esc(m[MINI.game])}">${esc(m[MINI.game])}</a>`, esc(m[MINI.box] || (m[MINI.game] && 'База'))].filter(Boolean).join(' · ')}</div>
       <div class="counter" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${STAGES.map(([k, label, get], i) => `<span title="${label}"><b>${get(m)}</b> <span class="muted">${label.toLowerCase()}</span></span>` +
         (i < STAGES.length - 1 ? `<button class="btn icon sm" data-step="${esc(m[MINI.id])}" data-to="${STAGES[i + 1][0]}" ${get(m) ? '' : 'disabled'} title="Перенести одну: ${label.toLowerCase()} → ${STAGES[i + 1][1].toLowerCase()}" aria-label="${label} → ${STAGES[i + 1][1]}">→</button>` : '')).join('')}${n(m, MINI.painted) === qty(m) ? ' ✓' : ''}</div>
-      ${n(m, MINI.work) + n(m, MINI.painted) ? `<input data-author="${esc(m[MINI.id])}" list="mini-authors" value="${esc(m[MINI.author] || '')}" maxlength="100" placeholder="автор" title="Кто красит / покрасил" aria-label="Автор покраса" style="margin-top:8px;width:100%;max-width:160px">` : ''}</div>`;
+      ${n(m, MINI.work) + n(m, MINI.painted) ? `<input data-author="${esc(m[MINI.id])}" list="mini-authors" value="${esc(m[MINI.author] || '')}" maxlength="100" placeholder="автор" title="Кто красит / покрасил" aria-label="Автор покраса" style="margin-top:8px;width:100%;max-width:160px">${splitNames(m[MINI.author]).map(a => ` <a class="xlink" data-pl="${esc(a)}" title="Профиль игрока">👤 ${esc(a)}</a>`).join('')}` : ''}</div>`;
   const list = () => {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
