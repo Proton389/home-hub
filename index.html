@@ -2281,8 +2281,14 @@ function renderMinis(el) {
     const groups = new Map();
     if (by) cap.forEach(m => { const k = String(m[by] ?? '').trim(); (groups.get(k) ?? groups.set(k, []).get(k)).push(m); });
     const key = k => minisUI.group + ':' + k;
+    const boxes = (game, ms) => {  // внутри игры: «База» (без коробки) первой, затем коробки по алфавиту
+      const bx = new Map();
+      ms.forEach(m => { const b = String(m[MINI.box] ?? '').trim() || 'База'; (bx.get(b) ?? bx.set(b, []).get(b)).push(m); });
+      return [...bx].sort(([a], [b]) => (a !== 'База') - (b !== 'База') || byName(a, b)).map(([b, xs]) => { const kk = key(game) + '/' + b;
+        return `<details data-g="${esc(kk)}" ${minisUI.closed.has(kk) ? '' : 'open'} style="margin:10px 0 0 14px"><summary><b>${esc(b)}</b> · покрашено ${xs.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(xs)}</summary>${grid(xs)}</details>`; }).join('');
+    };
     $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') +
-      (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => [k, ms.sort((a, b) => { const x = a[MINI.box] || 'База', y = b[MINI.box] || 'База'; return (x !== 'База') - (y !== 'База') || byName(x, y); })]).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || 'Без игры')}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${grid(ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
+      (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || 'Без игры')}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${boxes(k, ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
       (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
   };
   $('#mini-list').addEventListener('toggle', e => {  // свёрнутые группы запоминаются, пока открыт сайт
