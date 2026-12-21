@@ -44,7 +44,7 @@ class Game:
 
     @cached_property
     def alias(self):
-        m = re.search(r'tesera\.ru/game/([^/?#]+)', self.row.get('Ссылка', ''))
+        m = re.search(r'tesera(?:ru)?\.(?:ru|com)/game/([^/?#]+)', self.row.get('Ссылка', ''))
         if m: return m.group(1)
         if self.row.get('Ссылка', '').strip(): return None  # ссылка не на Tesera — не гадаем
         found = [x for x in fetch(TESERA + 'search/games?query=' + urllib.parse.quote(self.name))
