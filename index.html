@@ -387,6 +387,9 @@ td input:not([type=number]) { min-width: 130px; }
 .pre-row input { background: transparent; border-color: transparent; }
 .pre-row input:hover { border-color: var(--border); }
 .pre-row input.pre-name { font-weight: 600; }
+.pre-main { min-width: 0; display: flex; flex-direction: column; }
+.pre-row input.pre-shop { font-size: 12px; color: var(--muted); padding-top: 0; padding-bottom: 2px; height: auto; }
+.pre-row input.pre-shop::placeholder { opacity: .45; }
 .pre-head { padding: 0 11px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .pre-head span { padding-left: 12px; }
 .when { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -573,7 +576,7 @@ const COL = { name: 'Название', min: 'Мин игроков', max: 'Ма
 const TYPE_LABEL = { Coop: 'Кооператив', Noncoop: 'Соревновательная', Traitor: 'С предателем' };
 const typeLabel = t => TYPE_LABEL[t] ?? t;
 const PLAYS = { name: 'Название', count: 'Партий' };
-const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ' };
+const PRE = { name: 'Название', date: 'ДД/ММ/ГГГГ', shop: 'Где заказано' };
 const WISH = { name: 'Название', link: 'Ссылка', votes: 'Голоса', note: 'Комментарий', price: 'Цена' };  // лист «Вишлист» — что хотим купить; голоса — число от 0 до 10
 const MINI = { id: 'ID', name: 'Название', game: 'Игра', box: 'Коробка', count: 'Количество', primed: 'В грунте', work: 'В работе', painted: 'Покрашено', file: 'Файл', author: 'Автор' };  // новые = количество − в грунте − покрашено  // лист «Миниатюры»
 const SLV = { name: 'Название', size: 'Размер', count: 'Количество' };  // лист «Протекторы» — запас протекторов
@@ -2179,6 +2182,7 @@ function renderPreorders(el) {
     </div>
     <form class="card add-row" id="add-pre">
       <input name="game" placeholder="Название игры" required aria-label="Название игры">
+      <input name="shop" placeholder="Где заказано" aria-label="Где заказано" style="flex:0 1 190px">
       <input name="date" type="date" aria-label="Дата прихода" style="flex:0 1 190px">
       <button class="btn primary">Добавить предзаказ</button>
     </form>
@@ -2187,7 +2191,10 @@ function renderPreorders(el) {
       ${g.items.map(({ p, i, d }) => {
         const [text, cls] = until(d);
         return `<div class="pre-row${cls === 'late' ? ' burn' : ''}"${text === 'сегодня' ? ' style="--fill:100%"' : ''}>
-          <input class="pre-name" data-i="${i}" value="${esc(p[PRE.name])}" aria-label="Название">
+          <div class="pre-main">
+            <input class="pre-name" data-i="${i}" value="${esc(p[PRE.name])}" aria-label="Название">
+            <input class="pre-shop" data-i="${i}" value="${esc(p[PRE.shop] || '')}" placeholder="где заказано" aria-label="${PRE.shop}">
+          </div>
           <input class="pre-date" type="date" data-i="${i}" value="${toISO(d)}" aria-label="Дата прихода">
           <span class="when ${cls}">${text}${tickHtml(d)}</span>
           <button class="btn sm" data-got="${i}" title="Игра пришла — добавить в коллекцию">✓ Получен</button>
@@ -2200,7 +2207,7 @@ function renderPreorders(el) {
   $('#add-pre').onsubmit = e => {
     e.preventDefault();
     const f = e.target;
-    db.preorders.push({ [PRE.name]: f.elements.game.value.trim(), [PRE.date]: fromISO(f.elements.date.value) });
+    db.preorders.push({ [PRE.name]: f.elements.game.value.trim(), [PRE.date]: fromISO(f.elements.date.value), [PRE.shop]: f.elements.shop.value.trim() });
     save('preorders', 'Предзаказ добавлен');
     render();
   };
@@ -2220,7 +2227,8 @@ function renderPreorders(el) {
       tickAll();
       t.nextElementSibling.className = 'when ' + cls;
       regroup = true;
-    } else p[PRE.name] = t.value;
+    } else if (t.classList.contains('pre-shop')) p[PRE.shop] = t.value.trim();
+    else p[PRE.name] = t.value;
     save('preorders');
   };
   // пересортировать по месяцам, только когда фокус ушёл из списка, иначе ввод даты сбивается
