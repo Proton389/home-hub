@@ -249,6 +249,10 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
 .game > .blots, .dialog-body > .blots { position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--blot) left bottom / 100% 100% no-repeat; }
 .game > .fig { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }  /* та же сетка 200×120, что у кляксы: фигурка точно в её центре */
 .fig .o { fill: var(--muted); fill-opacity: .28; }
+/* Рамка карточки (кайма щита, грани «настольной») — фигурка обрезана по внутренней плашке, как ::before: заливка на рамку не заходит */
+.game.sleeved > .fig, .game.board > .fig { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); }
+.game.sleeved > .fig { clip-path: url(#shield); }
+.game.board > .fig { --c: 23px; clip-path: polygon(0 var(--c), var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c))); }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
