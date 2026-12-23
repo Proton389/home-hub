@@ -248,7 +248,7 @@ input[type=checkbox] { width: auto; accent-color: var(--accent); }
   box-shadow: inset 0 0 0 1px rgba(120,88,40,.5), inset 0 0 22px rgba(90,60,25,.25); }
 .game > .blots, .dialog-body > .blots { position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; background: var(--blot) left bottom / 100% 100% no-repeat; }
 .game > .fig { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }  /* та же сетка 200×120, что у кляксы: фигурка точно в её центре */
-.fig .o { fill: var(--muted); fill-opacity: .12; stroke: var(--muted); stroke-opacity: .45; stroke-width: 1.2; }
+.fig .o { fill: var(--muted); fill-opacity: .28; }
 .game > .sparks, .dialog-body > .sparks { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .sparks::before { content: ""; position: absolute; inset: 0 -60%; background: linear-gradient(105deg, transparent 42%, rgba(255,224,130,.3) 50%, transparent 58%); translate: -100%; animation: glint 4s ease-in-out infinite; animation-delay: var(--d, 0s); }
 .sparks i { position: absolute; width: var(--s, 14px); height: var(--s, 14px); left: var(--x); top: var(--y); scale: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); background: radial-gradient(circle, #fff 0 18%, #ffe27a 19%, #e1a800); animation: twinkle 4s ease-in-out infinite; animation-delay: calc(var(--d, 0s) + var(--w)); }
@@ -1161,14 +1161,15 @@ function gameState(g) {
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: одна бледная клякса в левом нижнем углу
-// Силуэт воина на базе в центре кляксы (46,76); цветом заливается снизу вверх по доле покрашенных. Без миниатюр — пусто.
-const FIG = 'M-5,-20a5,5 0 1,1 10,0a5,5 0 1,1 -10,0ZM-6,-14H6L8,6L5,22H-5L-8,6ZM-19,0a5,8 0 1,1 10,0a5,8 0 1,1 -10,0ZM12,-4V-26L13,-30L14,-26V-4ZM9,-4H17V-2H9ZM-15,24a15,4 0 1,1 30,0a15,4 0 1,1 -30,0Z';
+// Силуэт рыцаря (fig-knight.png, Openclipart #241806, CC0) в центре кляксы (46,76); цветом заливается снизу вверх по доле покрашенных. Без миниатюр — пусто.
+const FIG_W = 37.2, FIG_H = 64;  // размер в сетке 200×120 — как у кляксы
 let figN = 0;
 function figHtml(name) {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), q = m => parseInt(m[MINI.count]) || 1;
   if (!own.length) return '';
   const f = own.reduce((t, m) => t + Math.min(parseInt(m[MINI.painted]) || 0, q(m)), 0) / own.reduce((t, m) => t + q(m), 0), id = 'fg' + figN++;
-  return `<svg class="fig" viewBox="0 0 200 120" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="${f}" stop-color="#7c4dd6"/><stop offset="${f}" stop-color="#7c4dd6" stop-opacity="0"/></linearGradient></defs><g transform="translate(46 76)"><path class="o" d="${FIG}"/><path fill="url(#${id})" d="${FIG}"/></g></svg>`;
+  const x = 46 - FIG_W / 2, y = 76 - FIG_H / 2;
+  return `<svg class="fig" viewBox="0 0 200 120" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><defs><mask id="${id}"><image href="fig-knight.png" x="${x}" y="${y}" width="${FIG_W}" height="${FIG_H}"/></mask></defs><g mask="url(#${id})"><rect class="o" x="${x}" y="${y}" width="${FIG_W}" height="${FIG_H}"/><rect fill="#7c4dd6" x="${x}" y="${y + FIG_H * (1 - f)}" width="${FIG_W}" height="${FIG_H * f}"/></g></svg>`;
 }
 const boxHtml = '<span class="box"></span>';  // «дача»: картонная коробка для перевозки
 const filmHtml = '<span class="film"></span>';  // «Новинка»: плёнка закрытой коробки
