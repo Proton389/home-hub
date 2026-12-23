@@ -1064,7 +1064,8 @@ document.addEventListener('click', e => {
 
 /* ---------- Подбор ---------- */
 
-const F = { q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name', open: false };
+const F = { q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name', open: false, dacha: false };
+const isDacha = g => /(^|[^а-яё])дач/.test(norm(g[COL.place]));  // игры на даче по умолчанию скрыты
 const kindsOf = g => splitNames(g[COL.kind]);
 // Уровни сложности для фильтра — по «весу» с BoardGameGeek; игры без сложности в них не попадают
 const LEVELS = ['Лёгкие', 'Средние', 'Сложные'], LEVEL_HINT = ['до 2 из 5', 'от 2 до 3', 'от 3 и выше'];
@@ -1088,6 +1089,7 @@ const SORTS = {
 function filtered() {
   const q = norm(F.q), n = num(F.players), t = num(F.time);
   return db.games.filter(g =>
+    (F.dacha || !isDacha(g)) &&
     (!q || [COL.name, COL.place, COL.desc].some(c => norm(g[c]).includes(q))) &&
     (!n || (num(g[COL.min]) <= n && n <= num(g[COL.max]))) &&
     (!t || num(g[COL.time]) <= t) &&
@@ -1161,7 +1163,7 @@ const minisDone = name => {
 // Состояния игры: одинаково видны на карточке и в окне «Подробнее»
 function gameState(g) {
   const sleeved = num(g[COL.sleeves]) === 1, marks = marksOf(g);
-  return { sleeved, dacha: /(^|[^а-яё])дач/.test(norm(g[COL.place])), painted: minisDone(g[COL.name]), primed: minisPrimed(g[COL.name]) && !minisDone(g[COL.name]), board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
+  return { sleeved, dacha: isDacha(g), painted: minisDone(g[COL.name]), primed: minisPrimed(g[COL.name]) && !minisDone(g[COL.name]), board: String(g[COL.cards] ?? '').trim() === '0', bare: !sleeved && hasCards(g), first: !sleeved && isFirst(g), shame: marks.includes(MARKS[1]), forgot: marks.includes(MARKS[2]), rare: tierOf(g) === 'rare', diamond: tierOf(g) === 'diamond', fresh: marks.includes(MARKS[0]) };
 }
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: одна бледная клякса-брызги в левом нижнем углу
@@ -1521,6 +1523,7 @@ function renderPicker(el) {
     </div>
     <div class="meta"><span id="count"></span><span class="spacer"></span>
       <button class="btn sm" id="add-game">+ Добавить игру</button>
+      <button class="btn ghost sm" id="dacha" aria-pressed="${F.dacha}" title="Игры, которые лежат на даче"></button>
       <button class="btn ghost sm" id="reset">Сбросить фильтры</button>
       <button class="btn ghost sm" id="legend" title="Что означают значки на карточках" aria-label="Что означают значки на карточках">?</button>
       <button class="btn ghost sm" id="refresh">${ICON.refresh} Обновить данные из таблицы</button></div>
@@ -1529,6 +1532,7 @@ function renderPicker(el) {
   const showResults = () => {
     const list = filtered(), set = [F.players, F.time, ...F.types, ...F.kinds, ...F.levels, ...F.marks].filter(Boolean).length + (F.sort !== 'name');
     $('#f-more').textContent = `${F.open ? 'Скрыть фильтры' : 'Фильтры'}${set ? ` · ${set}` : ''}`;
+    $('#dacha').textContent = F.dacha ? 'Скрыть дачные' : 'Показать все игры';
     $('#count').textContent = `Подходит ${list.length} из ${db.games.length}`;
     $('#results').innerHTML = list.map(gameCard).join('') || '<div class="empty">Ничего не нашлось — ослабьте фильтры</div>';
   };
@@ -1572,7 +1576,8 @@ function renderPicker(el) {
     b.setAttribute('aria-pressed', F.marks.includes(m));
     showResults();
   });
-  $('#reset').onclick = () => { Object.assign(F, { q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name' }); render(); };
+  $('#dacha').onclick = () => { F.dacha = !F.dacha; $('#dacha').setAttribute('aria-pressed', F.dacha); showResults(); };
+  $('#reset').onclick = () => { Object.assign(F, { dacha: false, q: '', players: '', time: '', types: [], kinds: [], levels: [], marks: [], sort: 'name' }); render(); };
   $('#random').onclick = () => showRandom();
   $('#add-game').onclick = () => showGameForm();
   $('#refresh').onclick = refreshGames;
