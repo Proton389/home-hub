@@ -1162,7 +1162,7 @@ function gameState(g) {
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: одна бледная клякса в левом нижнем углу
 // Силуэт рыцаря (fig-knight.png, Openclipart #241806, CC0) в центре кляксы (46,76); цветом заливается снизу вверх по доле покрашенных. Без миниатюр — пусто.
-const FIG_W = 18.6, FIG_H = 32, FIG_X = 40, FIG_Y = 72;  // размер в сетке 200×120 — как у кляксы
+const FIG_W = 37.2, FIG_H = 64, FIG_X = 46, FIG_Y = 76;  // размер в сетке 200×120 — как у кляксы
 let figN = 0;
 function figHtml(name) {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), q = m => parseInt(m[MINI.count]) || 1;
