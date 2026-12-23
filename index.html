@@ -1162,13 +1162,13 @@ function gameState(g) {
 const stateCls = st => Object.entries(st).filter(([, v]) => v).map(([k]) => ' ' + k).join('');
 const blotsHtml = '<span class="blots"></span>';  // все миниатюры игры покрашены: одна бледная клякса в левом нижнем углу
 // Силуэт рыцаря (fig-knight.png, Openclipart #241806, CC0) в центре кляксы (46,76); цветом заливается снизу вверх по доле покрашенных. Без миниатюр — пусто.
-const FIG_W = 37.2, FIG_H = 64;  // размер в сетке 200×120 — как у кляксы
+const FIG_W = 18.6, FIG_H = 32, FIG_X = 40, FIG_Y = 72;  // размер в сетке 200×120 — как у кляксы
 let figN = 0;
 function figHtml(name) {
   const own = db.minis.filter(m => norm(m[MINI.game]) === norm(name)), q = m => parseInt(m[MINI.count]) || 1;
   if (!own.length) return '';
   const f = own.reduce((t, m) => t + Math.min(parseInt(m[MINI.painted]) || 0, q(m)), 0) / own.reduce((t, m) => t + q(m), 0), id = 'fg' + figN++;
-  const x = 46 - FIG_W / 2, y = 76 - FIG_H / 2;
+  const x = FIG_X - FIG_W / 2, y = FIG_Y - FIG_H / 2;
   return `<svg class="fig" viewBox="0 0 200 120" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><defs><mask id="${id}"><image href="fig-knight.png" x="${x}" y="${y}" width="${FIG_W}" height="${FIG_H}"/></mask></defs><g mask="url(#${id})"><rect class="o" x="${x}" y="${y}" width="${FIG_W}" height="${FIG_H}"/><rect fill="#7c4dd6" x="${x}" y="${y + FIG_H * (1 - f)}" width="${FIG_W}" height="${FIG_H * f}"/></g></svg>`;
 }
 const boxHtml = '<span class="box"></span>';  // «дача»: картонная коробка для перевозки
