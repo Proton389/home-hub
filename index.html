@@ -2238,15 +2238,15 @@ function showPreorderForm() {
   d.innerHTML = `<form class="dialog-body" id="pre-form">
     <h3 class="info-title">Добавить предзаказ</h3>
     <label class="field">Название игры<input name="game" required maxlength="200" placeholder="Название игры"></label>
-    <label class="field">Где заказано<input name="shop" placeholder="Магазин или ссылка"></label>
+    <label class="field">Кому платить / где заказано<input name="shop" placeholder="Магазин или получатель"></label>
     <label class="field">Дата прихода<input name="date" type="date"></label>
     <label style="display:flex;align-items:center;gap:9px"><input name="installment" type="checkbox"> Рассрочка</label>
     <div id="installment-fields" hidden>
-      <label class="field">Общая сумма<input name="amount" type="number" min="0.01" step="0.01" placeholder="Сумма"></label>
+      <label class="field">Сумма одного платежа<input name="amount" type="number" min="0.01" step="0.01" placeholder="Например, 1500"></label>
       <label class="field">Количество частей<input name="parts" type="number" min="1" max="120" step="1" value="2"></label>
       <label class="field">Первый платёж<input name="firstPayment" type="date"></label>
       <label class="field">Периодичность<select name="frequency"><option value="month">Каждый месяц</option><option value="week">Каждую неделю</option></select></label>
-      <p class="muted" style="margin:0">Бот напомнит внести равные части суммы и остановится после последнего платежа.</p>
+      <p class="muted" style="margin:0">Бот напомнит название игры, сумму платежа и кому платить. Напоминания прекратятся после указанного числа частей.</p>
     </div>
     <div class="dialog-actions"><button type="button" class="btn ghost" id="pre-cancel">Отмена</button><button class="btn primary">Добавить предзаказ</button></div>
   </form>`;

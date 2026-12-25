@@ -677,8 +677,15 @@ function preordersText() {
 function isAdmin(from) { return !!from && String(prop('TG_ADMINS') || '').split(/[\s,]+/).indexOf(String(from.id)) >= 0; }
 function notifyHere(m) {
   if (!isAdmin(m.from)) return { text: 'Выбрать чат для уведомлений может только администратор бота. Ваш Telegram ID: <code>' + (m.from ? m.from.id : '?') + '</code> — его можно добавить в свойство скрипта TG_ADMINS.' };
-  PropertiesService.getScriptProperties().setProperty('TG_CHAT', String(m.chat.id));
-  return { text: '🔔 Уведомления будут приходить сюда: о предзаказах — накануне и в день прихода, итоги месяца — 1-го числа.' };
+  var props = PropertiesService.getScriptProperties();
+  if (!m.chat || m.chat.type !== 'private') {
+    props.deleteProperty('TG_CHAT');
+    props.deleteProperty('TG_CHAT_TYPE');
+    return { text: 'Уведомления отключены. Напишите /notify боту в личном чате, чтобы получать их только там.' };
+  }
+  props.setProperty('TG_CHAT', String(m.chat.id));
+  props.setProperty('TG_CHAT_TYPE', 'private');
+  return { text: '🔔 Уведомления будут приходить только в эту личную переписку: предзаказы — накануне и в день прихода, рассрочка — по расписанию, итоги месяца — 1-го числа.' };
 }
 function tgHelp(m) {
   return { text: '<b>Домашний хаб</b> — коллекция настольных игр\n\n' +
@@ -693,7 +700,7 @@ function tgHelp(m) {
 // Каждый день (расписание ставит setupTelegram): напоминания о предзаказах, 1-го числа — итоги прошлого месяца
 function tgDaily() {
   var chat = prop('TG_CHAT');
-  if (!chat || !prop('TG_TOKEN')) return;
+  if (!chat || prop('TG_CHAT_TYPE') !== 'private' || !prop('TG_TOKEN')) return;
   var d = hubData(), now = today(), msgs = [], installmentUpdates = [];
   d.preorders.forEach(function (p) {
     var x = parseDay(p['ДД/ММ/ГГГГ']), n = x ? daysUntil(x) : null;
@@ -703,8 +710,8 @@ function tgDaily() {
     var payDay = parseDay(p['Следующий платёж']);
     if (String(p['Рассрочка']).toLowerCase() === 'да' && parts > sent && payDay && daysUntil(payDay) <= 0) {
       var amount = Number(String(p['Сумма рассрочки']).replace(',', '.')) || 0;
-      var regular = Math.round(amount / parts * 100) / 100, each = sent + 1 === parts ? Math.round((amount - regular * (parts - 1)) * 100) / 100 : regular;
-      msgs.push('💳 Платёж по рассрочке: <b>' + h(p['Название']) + '</b> — ' + each.toFixed(2) + ' за часть ' + (sent + 1) + ' из ' + parts + (p['Где заказано'] ? ', оплатить: ' + h(p['Где заказано']) : '') + '.');
+      var amountText = amount.toFixed(2).replace(/\.?0+$/, '');
+      msgs.push('💳 <b>' + h(p['Название']) + '</b> — ' + amountText + ' у.е. — ' + h(p['Где заказано'] || 'получатель не указан') + ' (часть ' + (sent + 1) + ' из ' + parts + ').');
       var update = { name: p['Название'], previous: p['Следующий платёж'], sent: String(sent + 1), next: '' };
       if (sent + 1 < parts) {
         var next = new Date(payDay.getFullYear(), payDay.getMonth(), payDay.getDate());
