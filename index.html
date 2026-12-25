@@ -2180,12 +2180,7 @@ function renderPreorders(el) {
       ${next ? tile(next.p[PRE.name], `ближайший — ${until(next.d)[0]}`, 'text') : ''}
       ${tile(items.filter(x => x.d && x.d.getFullYear() === today.getFullYear()).length, `придёт в ${today.getFullYear()} году`)}
     </div>
-    <form class="card add-row" id="add-pre">
-      <input name="game" placeholder="Название игры" required aria-label="Название игры">
-      <input name="shop" placeholder="Где заказано" aria-label="Где заказано" style="flex:0 1 190px">
-      <input name="date" type="date" aria-label="Дата прихода" style="flex:0 1 190px">
-      <button class="btn primary">Добавить предзаказ</button>
-    </form>
+    <button class="btn primary" id="add-pre" type="button" style="margin-top:14px">Добавить предзаказ</button>
     ${items.length ? `<div class="pre-row pre-head" style="margin-top:18px"><span>${esc(PRE.name)}</span><span>${esc(PRE.date)}</span><span></span><span></span><span></span></div>` : '<div class="empty">Предзаказов нет</div>'}
     <div id="pre-list">${groups.map(g => `<section class="month"><h3>${g.label} · ${g.items.length}</h3><div class="card pre-list">
       ${g.items.map(({ p, i, d }) => {
@@ -2204,13 +2199,7 @@ function renderPreorders(el) {
       }).join('')}</div></section>`).join('')}</div>`;
 
   tickAll();
-  $('#add-pre').onsubmit = e => {
-    e.preventDefault();
-    const f = e.target;
-    db.preorders.push({ [PRE.name]: f.elements.game.value.trim(), [PRE.date]: fromISO(f.elements.date.value), [PRE.shop]: f.elements.shop.value.trim() });
-    save('preorders', 'Предзаказ добавлен');
-    render();
-  };
+  $('#add-pre').onclick = () => showPreorderForm();
   const list = $('#pre-list');
   let regroup = false;
   list.onchange = e => {
@@ -2242,6 +2231,43 @@ function renderPreorders(el) {
     save('preorders', 'Предзаказ удалён');
     render();
   };
+}
+
+function showPreorderForm() {
+  const d = $('#dialog');
+  d.innerHTML = `<form class="dialog-body" id="pre-form">
+    <h3 class="info-title">Добавить предзаказ</h3>
+    <label class="field">Название игры<input name="game" required maxlength="200" placeholder="Название игры"></label>
+    <label class="field">Где заказано<input name="shop" placeholder="Магазин или ссылка"></label>
+    <label class="field">Дата прихода<input name="date" type="date"></label>
+    <label style="display:flex;align-items:center;gap:9px"><input name="installment" type="checkbox"> Рассрочка</label>
+    <div id="installment-fields" hidden>
+      <label class="field">Общая сумма<input name="amount" type="number" min="0.01" step="0.01" placeholder="Сумма"></label>
+      <label class="field">Количество частей<input name="parts" type="number" min="1" max="120" step="1" value="2"></label>
+      <label class="field">Первый платёж<input name="firstPayment" type="date"></label>
+      <label class="field">Периодичность<select name="frequency"><option value="month">Каждый месяц</option><option value="week">Каждую неделю</option></select></label>
+      <p class="muted" style="margin:0">Бот напомнит внести равные части суммы и остановится после последнего платежа.</p>
+    </div>
+    <div class="dialog-actions"><button type="button" class="btn ghost" id="pre-cancel">Отмена</button><button class="btn primary">Добавить предзаказ</button></div>
+  </form>`;
+  const f = $('#pre-form'), extra = $('#installment-fields');
+  f.elements.installment.onchange = () => { extra.hidden = !f.elements.installment.checked; };
+  $('#pre-cancel').onclick = () => d.close();
+  d.onclick = e => { if (e.target === d) d.close(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const installment = f.elements.installment.checked;
+    const amount = Number(f.elements.amount.value), parts = Number(f.elements.parts.value);
+    if (installment && (!(amount > 0) || !Number.isInteger(parts) || parts < 1 || parts > 120 || !f.elements.firstPayment.value)) {
+      toast('Укажите сумму, число частей и дату первого платежа', true); return;
+    }
+    const p = { [PRE.name]: f.elements.game.value.trim(), [PRE.date]: fromISO(f.elements.date.value), [PRE.shop]: f.elements.shop.value.trim() };
+    if (installment) Object.assign(p, { 'Рассрочка': 'Да', 'Сумма рассрочки': String(amount), 'Частей': String(parts), 'Оплачено частей': '0', 'Следующий платёж': fromISO(f.elements.firstPayment.value), 'Периодичность': f.elements.frequency.value });
+    db.preorders.push(p);
+    if (await save('preorders', 'Предзаказ добавлен')) { d.close(); render(); }
+  };
+  if (!d.open) d.showModal();
+  f.elements.game.focus();
 }
 
 // «Получен»: открывает форму новой игры с названием из предзаказа; предзаказ убирается, когда игра сохранена
@@ -2286,7 +2312,7 @@ function renderMinis(el) {
   el.innerHTML = `
     <form class="card add-row" id="add-mini">
       <input name="name" placeholder="Название, например «Гоблин-лучник»" required maxlength="200" aria-label="Название">
-      <input name="game" placeholder="Игра или набор" maxlength="200" list="mini-games" aria-label="Игра или набор">
+      <input name="game" placeholder="Игра или набор" required maxlength="200" list="mini-games" aria-label="Игра или набор">
       <datalist id="mini-authors">${allPlayers().map(p => `<option value="${esc(p.name)}">`).join('')}</datalist>
       <datalist id="mini-games">${[...new Set([...db.games.map(g => g[COL.name]), ...db.minis.map(m => m[MINI.game])].filter(Boolean))].map(g => `<option value="${esc(g)}">`).join('')}</datalist>
       <input name="box" placeholder="Коробка" maxlength="100" style="flex:0 1 130px" aria-label="Коробка">
@@ -2318,7 +2344,8 @@ function renderMinis(el) {
     const q = norm(minisUI.q);
     const stage = STAGES.find(x => x[0] === minisUI.st);
     const shown = db.minis.filter(m => minisUI.only ? m[MINI.id] === minisUI.only : (!minisUI.game || norm(m[MINI.game]) === norm(minisUI.game)) && (!stage || stage[2](m) > 0) && (!q || [MINI.name, MINI.game, MINI.box].some(k => norm(m[k]).includes(q))));
-    const cap = shown.slice(0, 120), grid = ms => `<div class="grid">${ms.map(card).join('')}</div>`, by = minisUI.group === 'game' && MINI.game;  // коробка — часть игры: отдельной группировки нет, внутри игры карточки идут по коробкам
+    const grid = ms => `<div class="grid">${ms.map(card).join('')}</div>`, by = minisUI.group === 'game' && MINI.game;
+    const cap = by ? shown : shown.slice(0, 120);  // при группировке не обрезаем строки до того, как они попадут в группы игр
     const groups = new Map();
     if (by) cap.forEach(m => { const k = String(m[by] ?? '').trim(); (groups.get(k) ?? groups.set(k, []).get(k)).push(m); });
     const key = k => minisUI.group + ':' + k;
@@ -2330,7 +2357,7 @@ function renderMinis(el) {
     };
     $('#mini-list').innerHTML = (minisUI.only ? '<button class="btn sm" data-all>← Показать все</button>' : '') +
       (by ? [...groups].sort(([a], [b]) => !a - !b || byName(a, b)).map(([k, ms]) => `<details data-g="${esc(key(k))}" ${minisUI.closed.has(key(k)) ? '' : 'open'} style="margin-top:14px"><summary><b>${esc(k || 'Без игры')}</b> · покрашено ${ms.reduce((t, m) => t + n(m, MINI.painted), 0)} из ${sum(ms)}</summary>${boxes(k, ms)}</details>`).join('') : cap.length ? grid(cap) : '') +
-      (shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
+      (!by && shown.length > 120 ? `<div class="muted">Показаны первые 120 из ${shown.length} — уточните поиск или фильтр.</div>` : '') || '<div class="empty">Ничего не найдено.</div>';
   };
   $('#mini-list').addEventListener('toggle', e => {  // свёрнутые группы запоминаются, пока открыт сайт
     const g = e.target.dataset?.g;
@@ -2387,6 +2414,7 @@ function renderMinis(el) {
   $('#add-mini').onsubmit = async e => {
     e.preventDefault();
     const f = e.target.elements, file = f.photo.files[0];
+    if (!f.name.value.trim() || !f.game.value.trim()) return toast('Укажите название миниатюры и игры', true);
     let data = '';
     if (file) try { data = await shrinkPhoto(file, 900); } catch { return toast('Не удалось прочитать фото — нужен обычный снимок (JPEG, PNG)', true); }
     const row = { name: f.name.value.trim(), game: f.game.value.trim(), box: f.box.value.trim(), count: +f.count.value || 1, primed: +f.primed.value || 0, work: +f.work.value || 0, painted: +f.painted.value || 0 };

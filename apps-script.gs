@@ -135,7 +135,7 @@ function doPost(e) {
     }
     if (req.op === 'miniAdd') {  // новая миниатюра; фото (JPEG в base64) необязательно
       var mg = req.primed || 0, mw = req.work || 0, mp = req.painted || 0;
-      if (!text(req.name, 200) || !text(req.game, 200, true) || !text(req.box, 100, true) || !text(req.data, 3000000, true) ||
+      if (!text(req.name, 200) || !text(req.game, 200) || !text(req.box, 100, true) || !text(req.data, 3000000, true) ||
           !(req.count >= 1 && req.count <= 999) || [req.count, mg, mw, mp].some(function (n) { return n % 1 !== 0 || n < 0; }) || mg + mw + mp > req.count) return bad;
       lock.waitLock(20000);
       var mid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), mf = req.data ? saveJpeg(req.data, 'mini_' + mid + '.jpg').getId() : '';
@@ -225,7 +225,9 @@ function doPost(e) {
         w['Голоса'] = old['Голоса'] || '';
       });
     }
-    writeSheet(own ? getOrCreate(ss, own[0], own[1]) : sheetById(ss, SHEETS[req.key]), req.rows);
+    var target = own ? getOrCreate(ss, own[0], own[1]) : sheetById(ss, SHEETS[req.key]);
+    if (req.key === 'preorders') target = getOrCreate(ss, sheetById(ss, SHEETS.preorders).getName(), ['Название', 'ДД/ММ/ГГГГ', 'Где заказано', 'Рассрочка', 'Сумма рассрочки', 'Частей', 'Оплачено частей', 'Следующий платёж', 'Периодичность']);
+    writeSheet(target, req.rows);
     if (req.key === 'players') syncCounters(ss);  // в присланной таблице могли быть устаревшие счётчики
     return json({ ok: true });
   } catch (err) {
@@ -692,11 +694,26 @@ function tgHelp(m) {
 function tgDaily() {
   var chat = prop('TG_CHAT');
   if (!chat || !prop('TG_TOKEN')) return;
-  var d = hubData(), now = today(), msgs = [];
+  var d = hubData(), now = today(), msgs = [], installmentUpdates = [];
   d.preorders.forEach(function (p) {
     var x = parseDay(p['ДД/ММ/ГГГГ']), n = x ? daysUntil(x) : null;
     if (n === 0) msgs.push('📦 Сегодня приходит <b>' + h(p['Название']) + '</b>');
     if (n === 1) msgs.push('📦 Завтра приходит <b>' + h(p['Название']) + '</b>');
+    var parts = parseInt(p['Частей'], 10) || 0, sent = parseInt(p['Оплачено частей'], 10) || 0;
+    var payDay = parseDay(p['Следующий платёж']);
+    if (String(p['Рассрочка']).toLowerCase() === 'да' && parts > sent && payDay && daysUntil(payDay) <= 0) {
+      var amount = Number(String(p['Сумма рассрочки']).replace(',', '.')) || 0;
+      var regular = Math.round(amount / parts * 100) / 100, each = sent + 1 === parts ? Math.round((amount - regular * (parts - 1)) * 100) / 100 : regular;
+      msgs.push('💳 Платёж по рассрочке: <b>' + h(p['Название']) + '</b> — ' + each.toFixed(2) + ' за часть ' + (sent + 1) + ' из ' + parts + (p['Где заказано'] ? ', оплатить: ' + h(p['Где заказано']) : '') + '.');
+      var update = { name: p['Название'], previous: p['Следующий платёж'], sent: String(sent + 1), next: '' };
+      if (sent + 1 < parts) {
+        var next = new Date(payDay.getFullYear(), payDay.getMonth(), payDay.getDate());
+        if (p['Периодичность'] === 'week') next.setDate(next.getDate() + 7);
+        else { var day = next.getDate(); next.setDate(1); next.setMonth(next.getMonth() + 1); next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate())); }
+        update.next = Utilities.formatDate(next, Session.getScriptTimeZone(), 'dd.MM.yyyy');
+      }
+      installmentUpdates.push(update);
+    }
   });
   if (now.getDate() === 1) {
     var from = new Date(now.getFullYear(), now.getMonth() - 1, 1), month = d.log.filter(function (e) { var x = parseDay(e['Дата']); return x && x >= from && x < now; });
@@ -712,7 +729,26 @@ function tgDaily() {
         (w ? '. Больше всех побед — ' + h(w) + ' (' + wins[w] + ')' : '') + '.');
     }
   }
-  if (msgs.length) tgReply(chat, { text: msgs.join('\n\n') });
+  if (msgs.length) {
+    var sentResult = tgReply(chat, { text: msgs.join('\n\n') });
+    if (sentResult && sentResult.ok && installmentUpdates.length) savePreordersProgress(installmentUpdates);
+  }
+}
+
+function savePreordersProgress(updates) {
+  var sheet = sheetById(SpreadsheetApp.getActive(), SHEETS.preorders);
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  var countCol = header.indexOf('Оплачено частей'), nextCol = header.indexOf('Следующий платёж');
+  if (countCol < 0 || nextCol < 0) return;
+  var values = sheet.getDataRange().getDisplayValues();
+  var nameCol = header.indexOf('Название');
+  updates.forEach(function (p) {
+    for (var r = 1; r < values.length; r++) if (values[r][nameCol] === p.name && values[r][nextCol] === p.previous) {
+      sheet.getRange(r + 1, countCol + 1).setValue(p.sent);
+      sheet.getRange(r + 1, nextCol + 1).setValue(p.next);
+      break;
+    }
+  });
 }
 
 // Один раз после того, как добавили TG_TOKEN: подключает бота к этому веб-приложению, задаёт меню команд и ежедневное расписание
