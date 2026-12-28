@@ -773,7 +773,7 @@ function setupTelegram() {
     { command: 'stats', description: 'Статистика игроков' }, { command: 'preorders', description: 'Предзаказы' },
     { command: 'notify', description: 'Уведомления в этот чат' }, { command: 'help', description: 'Что умеет бот' }] });
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tgDaily') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('tgDaily').timeBased().everyDays(1).atHour(10).create();
+  ScriptApp.newTrigger('tgDaily').timeBased().everyDays(1).atHour(14).inTimezone('Europe/Kyiv').create();
   Logger.log('Готово: бот подключён к ' + base + '. Напишите ему /start.');
 }
 
